@@ -121,6 +121,18 @@ public class PatientBrowserManager {
 	}
 
 	/**
+	 * Method that gets a {@link Patient} by folder number.
+	 *
+	 * @param existingCode
+	 * @return the {@link Patient}
+	 * @throws OHServiceException
+	 */
+	public Patient getPatientByExistingCode(String existingCode) throws OHServiceException {
+		return ioOperations.getPatientByExistingCode(existingCode);
+	}
+
+
+	/**
 	 * Get a {@link Patient} by his/her ID, even if he/her has been logically deleted.
 	 *
 	 * @param code

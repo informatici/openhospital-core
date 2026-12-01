@@ -159,6 +159,10 @@ public class Patient extends SoftDeletableAuditable<String> {
 	@Column(name="PAT_ALLERGIES")
 	private String allergies;
 
+	@NotNull
+	@Column(name="PAT_EXISTING_CODE")
+	private String existingCode;
+
 	@Version
 	@Column(name="PAT_LOCK")
 	private int lock;
@@ -199,6 +203,7 @@ public class Patient extends SoftDeletableAuditable<String> {
 		this.taxCode = "";
 		this.maritalStatus = "";
 		this.profession = "";
+		this.existingCode = "";
 	}
 
 	public Patient(Opd opd) {
@@ -280,6 +285,37 @@ public class Patient extends SoftDeletableAuditable<String> {
 		this.taxCode = taxCode;
 		this.maritalStatus = maritalStatus;
 		this.profession = profession;
+	}
+
+	public Patient(int code, String firstName, String secondName, String name, LocalDate birthDate, int age, String agetype, char sex,
+				   String address, String city, String nextKin, String telephone, String note,
+				   String motherName, char mother, String fatherName, char father,
+				   String bloodType, char economicStatus, char parentTogether, String taxCode,
+				   String maritalStatus, String profession, String existingCode) { //Changed EduLev with bloodType
+		this.code = code;
+		this.firstName = firstName;
+		this.secondName = secondName;
+		this.name = name;
+		this.birthDate = birthDate;
+		this.age = age;
+		this.agetype = agetype;
+		this.sex = sex;
+		this.address = address;
+		this.city = city;
+		this.nextKin = nextKin;
+		this.telephone = telephone;
+		this.note = note;
+		this.motherName = motherName;
+		this.mother = mother;
+		this.fatherName = fatherName;
+		this.father = father;
+		this.hasInsurance = economicStatus;
+		this.bloodType = bloodType;
+		this.parentTogether = parentTogether;
+		this.taxCode = taxCode;
+		this.maritalStatus = maritalStatus;
+		this.profession = profession;
+		this.existingCode = existingCode;
 	}
 
 	public PatientConsensus getPatientConsensus() {
@@ -500,6 +536,14 @@ public class Patient extends SoftDeletableAuditable<String> {
 
 	public PatientProfilePhoto getPatientProfilePhoto() {
 		return patientProfilePhoto;
+	}
+
+	public String getExistingCode() {
+		return existingCode;
+	}
+
+	public void setExistingCode(String existingCode) {
+		this.existingCode = existingCode;
 	}
 
 	/**

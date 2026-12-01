@@ -336,4 +336,19 @@ public class PatientIoOperations {
 		}
 		return patients;
 	}
+
+	/**
+	 * Method that returns the Patient with specified folder number.
+	 *
+	 * @param existingCode - the list of patient's code.
+	 * @return the {@link Patient}.
+	 * @throws OHServiceException
+	 */
+	public Patient getPatientByExistingCode(String existingCode) throws OHServiceException {
+		if (existingCode == null || existingCode.isEmpty()) {
+			return null;
+		}
+
+		return repository.findByExistingCode(existingCode).orElse(null);
+	}
 }
