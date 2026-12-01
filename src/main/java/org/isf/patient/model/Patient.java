@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -159,7 +159,6 @@ public class Patient extends SoftDeletableAuditable<String> {
 	@Column(name="PAT_ALLERGIES")
 	private String allergies;
 
-	@NotNull
 	@Column(name="PAT_EXISTING_CODE")
 	private String existingCode;
 
