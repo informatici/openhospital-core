@@ -63,9 +63,11 @@ import org.isf.medicals.model.Medical;
 import org.isf.patient.model.Patient;
 import org.isf.patient.service.PatientIoOperations;
 import org.isf.stat.dto.JasperReportResultDto;
+import org.isf.stat.dto.ReportInputValuesDto;
 import org.isf.stat.dto.ReportLauncherDto;
 import org.isf.utils.db.DbQueryLogger;
 import org.isf.utils.excel.ExcelExporter;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHReportException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
@@ -105,6 +107,8 @@ public class JasperReportsManager {
 	private static final String RPT_EXTRA = "rpt_extra";
 	private static final String JASPER_FILE_EXTENSION = ".jasper";
 	private static final String REPORT_TITLE_PROPERTY = "jTitle";
+	// a report is launched by its file name: nothing that could reach another folder is accepted
+	private static final Pattern REPORT_FILE_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
 
 	private HospitalBrowsingManager hospitalManager;
 
@@ -193,6 +197,108 @@ public class JasperReportsManager {
 			LOGGER.error("Error loading parameters for report {}", jasperFile.getName(), e);
 			return List.of();
 		}
+	}
+
+	/**
+	 * Returns the stat report {@code fileName} of {@code folder} if it is one the user can launch, that is one that {@link #getReportsList()} lists at the
+	 * root of {@code rpt_stat} or {@code rpt_extra}: its compiled {@code .jasper} file exists and it has a title.
+	 *
+	 * @param folder the report folder ({@code rpt_stat} or {@code rpt_extra})
+	 * @param fileName the report file name, without extension
+	 * @return the report with its localized title and the names of its user parameters, or {@code null} if there is no such launchable report
+	 */
+	public ReportLauncherDto getReport(String folder, String fileName) {
+		if (!RPT_STAT.equals(folder) && !RPT_EXTRA.equals(folder) || fileName == null || !REPORT_FILE_NAME_PATTERN.matcher(fileName).matches()) {
+			return null;
+		}
+		File jasperFile = Path.of(folder, fileName + JASPER_FILE_EXTENSION).toFile();
+		if (!jasperFile.isFile()) {
+			return null;
+		}
+		String title = getReportTitle(jasperFile.toPath().getParent(), fileName, GeneralData.LANGUAGE);
+		if (title == null || title.isBlank()) {
+			return null;
+		}
+		return new ReportLauncherDto(folder, fileName, title, getUserInputParameters(jasperFile));
+	}
+
+	/**
+	 * Generates a stat report as PDF, as the report launcher does: a report expecting {@code fromdate}/{@code todate} is run over the period
+	 * {@code dateFrom}-{@code dateTo} of the {@link ReportLauncherDto#getInputValues() input values}, any other report over their {@code month}/{@code year}.
+	 *
+	 * @param report the report to launch ({@code folder} and {@code fileName}) and the values filled in by the user
+	 * @return the generated report
+	 * @throws OHDataValidationException if the report cannot be launched or the values it expects are missing or invalid
+	 * @throws OHServiceException if the report generation fails
+	 */
+	public JasperReportResultDto getReportPdf(ReportLauncherDto report) throws OHServiceException {
+		ReportLauncherDto launchable = getLaunchableReport(report);
+		ReportInputValuesDto values = report.getInputValues();
+		if (isPeriodReport(launchable)) {
+			validatePeriod(values);
+			return getGenericReportFromDateToDatePdf(values.getDateFrom(), values.getDateTo(), launchable.getFolder(), launchable.getFileName());
+		}
+		ReportInputValuesDto monthYear = getMonthYear(launchable, values);
+		return getGenericReportMYPdf(monthYear.getMonth(), monthYear.getYear(), launchable.getFolder(), launchable.getFileName());
+	}
+
+	/**
+	 * Exports a stat report to an Excel file, with the same rules as {@link #getReportPdf(ReportLauncherDto)}. The file format follows the extension of
+	 * {@code exportFilename}: {@code .xls} or {@code .xlsx}.
+	 *
+	 * @param report the report to launch ({@code folder} and {@code fileName}) and the values filled in by the user
+	 * @param exportFilename the path of the Excel file to write
+	 * @throws OHDataValidationException if the report cannot be launched or the values it expects are missing or invalid
+	 * @throws OHServiceException if the export fails
+	 */
+	public void getReportExcel(ReportLauncherDto report, String exportFilename) throws OHServiceException {
+		ReportLauncherDto launchable = getLaunchableReport(report);
+		ReportInputValuesDto values = report.getInputValues();
+		if (isPeriodReport(launchable)) {
+			validatePeriod(values);
+			getGenericReportFromDateToDateExcel(values.getDateFrom(), values.getDateTo(), launchable.getFolder(), launchable.getFileName(), exportFilename);
+			return;
+		}
+		ReportInputValuesDto monthYear = getMonthYear(launchable, values);
+		getGenericReportMYExcel(monthYear.getMonth(), monthYear.getYear(), launchable.getFolder(), launchable.getFileName(), exportFilename);
+	}
+
+	private ReportLauncherDto getLaunchableReport(ReportLauncherDto report) throws OHDataValidationException {
+		// only the identity of the report is taken from the request: its parameters are read again from the report itself
+		ReportLauncherDto launchable = report == null ? null : getReport(report.getFolder(), report.getFileName());
+		if (launchable == null) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.reportnotfound.msg")));
+		}
+		return launchable;
+	}
+
+	private static boolean isPeriodReport(ReportLauncherDto report) {
+		// same rule as the report launcher of the GUI
+		return report.getUserInputParameters().contains("fromdate") || report.getUserInputParameters().contains("todate");
+	}
+
+	private static void validatePeriod(ReportInputValuesDto values) throws OHDataValidationException {
+		if (values == null || values.getDateFrom() == null || values.getDateTo() == null) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.datefromanddatetoarerequired.msg")));
+		}
+		if (values.getDateFrom().isAfter(values.getDateTo())) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.datefromcannotbeafterdateto.msg")));
+		}
+	}
+
+	private static ReportInputValuesDto getMonthYear(ReportLauncherDto report, ReportInputValuesDto values) throws OHDataValidationException {
+		Integer month = values == null ? null : values.getMonth();
+		Integer year = values == null ? null : values.getYear();
+		boolean monthYearReport = report.getUserInputParameters().contains("month") || report.getUserInputParameters().contains("year");
+		if (monthYearReport && (month == null || year == null)) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthandyeararerequired.msg")));
+		}
+		if (month != null && (month < 1 || month > 12)) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthmustbebetween1and12.msg")));
+		}
+		// a report without user parameters ignores the month and the year: the current ones are used when none is given
+		LocalDate today = LocalDate.now();
+		return new ReportInputValuesDto(null, null, month != null ? month : today.getMonthValue(), year != null ? year : today.getYear());
 	}
 
 	public JasperReportResultDto getExamsListPdf() throws OHServiceException {
