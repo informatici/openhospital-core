@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -210,6 +210,16 @@ class Tests extends OHCoreTestCase {
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		Patient patient = patientIoOperation.getPatient(code);
 		assertThat(patient.getName()).isEqualTo(foundPatient.getName());
+	}
+
+	@Test
+	void testIoGetPatientFromExistingCode() throws Exception {
+		Integer code = setupTestPatient(false);
+		Patient foundPatient = patientIoOperation.getPatient(code);
+		Patient patient = patientIoOperation.getPatientByExistingCode("TestExistingCode");
+		assertThat(patient.getName()).isEqualTo(foundPatient.getName());
+		assertThat(patient.getExistingCode()).isEqualTo(foundPatient.getExistingCode());
+		assertThat(patient.getCode()).isEqualTo(foundPatient.getCode());
 	}
 
 	@Test

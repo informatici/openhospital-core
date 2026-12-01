@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -335,5 +335,20 @@ public class PatientIoOperations {
 			retrievePatientProfilePhoto(patient);
 		}
 		return patients;
+	}
+
+	/**
+	 * Method that returns the Patient with specified folder number.
+	 *
+	 * @param existingCode - the list of patient's code.
+	 * @return the {@link Patient}.
+	 * @throws OHServiceException
+	 */
+	public Patient getPatientByExistingCode(String existingCode) throws OHServiceException {
+		if (existingCode == null || existingCode.isEmpty()) {
+			return null;
+		}
+
+		return repository.findByExistingCode(existingCode).orElse(null);
 	}
 }
