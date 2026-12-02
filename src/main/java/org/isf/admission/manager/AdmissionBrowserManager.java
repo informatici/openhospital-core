@@ -277,20 +277,7 @@ public class AdmissionBrowserManager {
 	protected void validateAdmission(Admission admission, boolean insert) throws OHServiceException {
 		List<OHExceptionMessage> errors = new ArrayList<>();
 
-		Ward ward = admission.getWard();
-		if (ward == null) {
-			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissionwardcannotbeempty.msg")));
-		}
-
-		LocalDateTime dateIn = admission.getAdmDate();
-		if (dateIn == null) {
-			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissiondatecannotbeempty.msg")));
-		}
-
-		Patient patient = admission.getPatient();
-		if (patient == null) {
-			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissionpatientcannotbeempty.msg")));
-		}
+		validateMandatoryFields(admission, errors);
 		if (!errors.isEmpty()) {
 			throw new OHDataValidationException(errors);
 		}
@@ -300,12 +287,39 @@ public class AdmissionBrowserManager {
 		 *
 		 * ward, dateIn, and patient most all be resent for this next command to work
 		 */
-		List<Admission> admList = getAdmissions(patient);
-
-		/*
-		 * Today LocalDateTime
-		 */
+		List<Admission> admList = getAdmissions(admission.getPatient());
 		LocalDateTime today = TimeTools.getDateToday24();
+
+		validateAdmissionDate(admission, insert, admList, today, errors);
+		validateDiagnosisIn(admission, errors);
+		validateDischarge(admission, insert, admList, today, errors);
+		validateDiagnosisOut(admission, errors);
+		validateWeight(admission, errors);
+
+		Ward ward = admission.getWard();
+		if (ward != null && "M".equalsIgnoreCase(ward.getCode())) {
+			validateMaternityDates(admission, today, errors);
+		}
+		if (!errors.isEmpty()) {
+			throw new OHDataValidationException(errors);
+		}
+	}
+
+	private void validateMandatoryFields(Admission admission, List<OHExceptionMessage> errors) {
+		if (admission.getWard() == null) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissionwardcannotbeempty.msg")));
+		}
+		if (admission.getAdmDate() == null) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissiondatecannotbeempty.msg")));
+		}
+		if (admission.getPatient() == null) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.admissionpatientcannotbeempty.msg")));
+		}
+	}
+
+	private void validateAdmissionDate(Admission admission, boolean insert, List<Admission> admList, LocalDateTime today,
+		List<OHExceptionMessage> errors) {
+		LocalDateTime dateIn = admission.getAdmDate();
 		// get year prog ( not null)
 		if (admission.getYProg() < 0) {
 			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertacorrectprogressiveid.msg")));
@@ -325,76 +339,66 @@ public class AdmissionBrowserManager {
 				}
 			}
 		}
+	}
+
+	private void validateDiagnosisIn(Admission admission, List<OHExceptionMessage> errors) throws OHServiceException {
 		Disease diseaseIn = admission.getDiseaseIn();
 		if (diseaseIn == null) {
 			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.diagnosisincannotbeempty.msg")));
-		} else {
-			Disease disease = diseaseManager.getIpdInDiseaseByCode(diseaseIn.getCode());
-			if (disease == null) {
-				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.diagnosisinisnotallowed.msg")));
-			}
+		} else if (diseaseManager.getIpdInDiseaseByCode(diseaseIn.getCode()) == null) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.diagnosisinisnotallowed.msg")));
 		}
+	}
 
-		Admission last;
-		if (!admList.isEmpty()) {
-			last = admList.get(admList.size() - 1);
-		} else {
-			last = admission;
-		}
+	private void validateDischarge(Admission admission, boolean insert, List<Admission> admList, LocalDateTime today,
+		List<OHExceptionMessage> errors) {
+		Admission last = admList.isEmpty() ? admission : admList.get(admList.size() - 1);
 		if (admission.getDisDate() == null && !insert && admission.getId() != last.getId()) {
 			// if we are editing an old admission
 			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.youareeditinganoldadmission.msg")));
 		} else if (admission.getDisDate() != null) {
 			LocalDateTime dateOut = admission.getDisDate();
 			// date control
-			if (dateOut.isBefore(dateIn)) {
+			if (dateOut.isBefore(admission.getAdmDate())) {
 				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.dischargedatemustbeafteradmissiondate.msg")));
 			}
 			if (dateOut.isAfter(today)) {
 				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.futuredatenotallowed.msg")));
 			} else {
-				// check for invalid date
-				boolean invalidDate = false;
-				LocalDateTime invalidStart = TimeTools.getNow();
-				LocalDateTime invalidEnd = TimeTools.getNow();
-				for (Admission ad : admList) {
-					// case current admission : let it be
-					if (!insert && ad.getId() == admission.getId()) {
-						continue;
-					}
-					// found an open admission
-					// only if i close my own first of it
-					if (ad.getDisDate() == null) {
-						if (!dateOut.isAfter(ad.getAdmDate())) {
-							// ok
-						} else {
-							errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.intheselecteddatepatientwasadmittedagain.msg")));
-						}
-					}
-					// general case
-					else {
-						// DateIn >= adOut
-						if (dateIn.isAfter(ad.getDisDate()) || dateIn.equals(ad.getDisDate())) {
-							// ok
-						}
-						// dateOut <= adIn
-						else if (dateOut.isBefore(ad.getAdmDate()) || dateOut.equals(ad.getAdmDate())) {
-							// ok
-						} else {
-							invalidDate = true;
-							invalidStart = ad.getAdmDate();
-							invalidEnd = ad.getDisDate();
-							break;
-						}
-					}
+				validateDischargePeriod(admission, insert, admList, errors);
+			}
+		}
+	}
+
+	private void validateDischargePeriod(Admission admission, boolean insert, List<Admission> admList,
+		List<OHExceptionMessage> errors) {
+		LocalDateTime dateIn = admission.getAdmDate();
+		LocalDateTime dateOut = admission.getDisDate();
+		for (Admission ad : admList) {
+			// case current admission : let it be
+			if (!insert && ad.getId() == admission.getId()) {
+				continue;
+			}
+			if (ad.getDisDate() == null) {
+				// found an open admission: only valid if I close my own first of it
+				if (dateOut.isAfter(ad.getAdmDate())) {
+					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.intheselecteddatepatientwasadmittedagain.msg")));
 				}
-				if (invalidDate) {
+			} else {
+				// general case: valid if dateIn >= adOut or dateOut <= adIn
+				boolean startsAfterOther = !dateIn.isBefore(ad.getDisDate());
+				boolean endsBeforeOther = !dateOut.isAfter(ad.getAdmDate());
+				if (!startsAfterOther && !endsBeforeOther) {
 					errors.add(new OHExceptionMessage(MessageBundle.formatMessage("angal.admission.invalidadmissionperiod.fmt.msg",
-						DateTimeFormatter.ISO_LOCAL_DATE.format(invalidStart),
-						DateTimeFormatter.ISO_LOCAL_DATE.format(invalidEnd))));
+						DateTimeFormatter.ISO_LOCAL_DATE.format(ad.getAdmDate()),
+						DateTimeFormatter.ISO_LOCAL_DATE.format(ad.getDisDate()))));
+					break;
 				}
 			}
 		}
+	}
+
+	private void validateDiagnosisOut(Admission admission, List<OHExceptionMessage> errors) throws OHServiceException {
 		Disease diseaseOut1 = admission.getDiseaseOut1();
 		Disease diseaseOut2 = admission.getDiseaseOut2();
 		Disease diseaseOut3 = admission.getDiseaseOut3();
@@ -404,130 +408,74 @@ public class AdmissionBrowserManager {
 			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertadischargedate.msg")));
 		}
 		if (admission.getDisDate() != null && diseaseOut1 != null) {
-
 			// Check duplicated diseases
 			if (checkDuplicatedDiseaseOut(diseaseOut1, diseaseOut2, diseaseOut3)) {
 				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.specifyingduplicatediseasesisnotallowed.msg")));
 			}
-
-			Disease disease;
-			if (diseaseOut1 != null) {
-				disease = diseaseManager.getIpdOutDiseaseByCode(diseaseOut1.getCode());
-				if (disease == null) {
-					errors.add(new OHExceptionMessage(MessageBundle.formatMessage("angal.opd.specifieddiseaseisnoenabledforopdservice.fmt.msg", "1")));
-				}
-			}
-			if (diseaseOut2 != null) {
-				disease = diseaseManager.getIpdOutDiseaseByCode(diseaseOut2.getCode());
-				if (disease == null) {
-					errors.add(new OHExceptionMessage(MessageBundle.formatMessage("angal.opd.specifieddiseaseisnoenabledforopdservice.fmt.msg", "2")));
-				}
-			}
-			if (diseaseOut3 != null) {
-				disease = diseaseManager.getIpdOutDiseaseByCode(diseaseOut3.getCode());
-				if (disease == null) {
-					errors.add(new OHExceptionMessage(MessageBundle.formatMessage("angal.opd.specifieddiseaseisnoenabledforopdservice.fmt.msg", "3")));
-				}
-			}
+			checkDiseaseOutEnabled(diseaseOut1, "1", errors);
+			checkDiseaseOutEnabled(diseaseOut2, "2", errors);
+			checkDiseaseOutEnabled(diseaseOut3, "3", errors);
 		}
+	}
 
-		Float f = admission.getWeight();
-		if (f != null && f < 0.0f) {
+	private void checkDiseaseOutEnabled(Disease diseaseOut, String position, List<OHExceptionMessage> errors) throws OHServiceException {
+		if (diseaseOut != null && diseaseManager.getIpdOutDiseaseByCode(diseaseOut.getCode()) == null) {
+			errors.add(new OHExceptionMessage(MessageBundle.formatMessage("angal.opd.specifieddiseaseisnoenabledforopdservice.fmt.msg", position)));
+		}
+	}
+
+	private void validateWeight(Admission admission, List<OHExceptionMessage> errors) {
+		Float weight = admission.getWeight();
+		if (weight != null && weight < 0.0f) {
 			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidweightvalue.msg")));
 		}
+	}
 
-		if (ward != null && "M".equalsIgnoreCase(ward.getCode())) {
+	private LocalDateTime getUpperLimitDate(Admission admission, LocalDateTime today) {
+		return admission.getDisDate() == null ? today : admission.getDisDate();
+	}
 
-			LocalDateTime visitDate = admission.getVisitDate();
-			if (visitDate != null) {
-				LocalDateTime limit;
-				if (admission.getDisDate() == null) {
-					limit = today;
-				} else {
+	private void validateMaternityDates(Admission admission, LocalDateTime today, List<OHExceptionMessage> errors) {
+		LocalDateTime dateIn = admission.getAdmDate();
+		LocalDateTime limit = getUpperLimitDate(admission, today);
+		LocalDateTime visitDate = admission.getVisitDate();
+		LocalDateTime deliveryDate = admission.getDeliveryDate();
+		LocalDateTime ctrl1Date = admission.getCtrlDate1();
+		LocalDateTime ctrl2Date = admission.getCtrlDate2();
+		LocalDateTime abortDate = admission.getAbortDate();
 
-					limit = admission.getDisDate();
-				}
-				if (visitDate.isBefore(dateIn) || visitDate.isAfter(limit)) {
-					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidvisitdate.msg")));
-				}
-			}
+		if (visitDate != null && (visitDate.isBefore(dateIn) || visitDate.isAfter(limit))) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidvisitdate.msg")));
+		}
 
-			if (admission.getDeliveryDate() != null) {
-				LocalDateTime deliveryDate = admission.getDeliveryDate();
-
-				// date control
-				LocalDateTime start;
-				if (admission.getVisitDate() == null) {
-					start = admission.getAdmDate();
-				} else {
-					start = admission.getVisitDate();
-				}
-
-				LocalDateTime limit;
-				if (admission.getDisDate() == null) {
-					limit = today;
-				} else {
-					limit = admission.getDisDate();
-				}
-
-				if (deliveryDate.isBefore(start) || deliveryDate.isAfter(limit)) {
-					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavaliddeliverydate.msg")));
-				}
-			}
-
-			LocalDateTime ctrl1Date = admission.getCtrlDate1();
-			if (ctrl1Date != null) {
-				// date control
-				if (admission.getDeliveryDate() == null) {
-					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.controln1datenodeliverydatefound.msg")));
-				} else {
-					LocalDateTime limit;
-					if (admission.getDisDate() == null) {
-						limit = today;
-					} else {
-						limit = admission.getDisDate();
-					}
-					if (ctrl1Date.isBefore(admission.getDeliveryDate()) || ctrl1Date.isAfter(limit)) {
-						errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidcontroln1date.msg")));
-					}
-				}
-			}
-
-			LocalDateTime ctrl2Date = admission.getCtrlDate2();
-			if (ctrl2Date != null) {
-				if (ctrl1Date == null) {
-					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.controldaten2controldaten1notfound.msg")));
-				} else {
-					// date control
-					LocalDateTime limit;
-					if (admission.getDisDate() == null) {
-						limit = today;
-					} else {
-						limit = admission.getDisDate();
-					}
-					if (ctrl1Date != null && (ctrl2Date.isBefore(ctrl1Date) || ctrl2Date.isAfter(limit))) {
-						errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidcontroln2date.msg")));
-					}
-				}
-			}
-			LocalDateTime abortDate = admission.getAbortDate();
-			if (abortDate != null) {
-				// date control
-				LocalDateTime limit;
-				if (admission.getDisDate() == null) {
-					limit = today;
-				} else {
-					limit = admission.getDisDate();
-				}
-				if (ctrl2Date != null && abortDate.isBefore(ctrl2Date) || ctrl1Date != null && abortDate.isBefore(ctrl1Date)
-					|| abortDate.isBefore(visitDate)
-					|| abortDate.isAfter(limit)) {
-					errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidabortdate.msg")));
-				}
+		if (deliveryDate != null) {
+			LocalDateTime start = visitDate == null ? dateIn : visitDate;
+			if (deliveryDate.isBefore(start) || deliveryDate.isAfter(limit)) {
+				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavaliddeliverydate.msg")));
 			}
 		}
-		if (!errors.isEmpty()) {
-			throw new OHDataValidationException(errors);
+
+		if (ctrl1Date != null) {
+			if (deliveryDate == null) {
+				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.controln1datenodeliverydatefound.msg")));
+			} else if (ctrl1Date.isBefore(deliveryDate) || ctrl1Date.isAfter(limit)) {
+				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidcontroln1date.msg")));
+			}
+		}
+
+		if (ctrl2Date != null) {
+			if (ctrl1Date == null) {
+				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.controldaten2controldaten1notfound.msg")));
+			} else if (ctrl2Date.isBefore(ctrl1Date) || ctrl2Date.isAfter(limit)) {
+				errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidcontroln2date.msg")));
+			}
+		}
+
+		if (abortDate != null
+			&& (ctrl2Date != null && abortDate.isBefore(ctrl2Date) || ctrl1Date != null && abortDate.isBefore(ctrl1Date)
+				|| abortDate.isBefore(visitDate)
+				|| abortDate.isAfter(limit))) {
+			errors.add(new OHExceptionMessage(MessageBundle.getMessage("angal.admission.pleaseinsertavalidabortdate.msg")));
 		}
 	}
 
