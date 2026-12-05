@@ -456,7 +456,7 @@ public class MedicalStockIoOperations {
 
 		// update previous if different date
 		medicalStock.setNextMovDate(date);
-		medicalStock.setDays(TimeTools.getDaysBetweenDates(medicalStock.getBalanceDate(), date, true));
+		medicalStock.setDays(TimeTools.getDaysBetweenDates(medicalStock.getBalanceDate(), date));
 		medicalStockRepository.save(medicalStock);
 
 		// insert new in the new date

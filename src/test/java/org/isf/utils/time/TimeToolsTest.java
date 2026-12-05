@@ -31,12 +31,22 @@ import org.junit.jupiter.api.Test;
 class TimeToolsTest {
 
 	@Test
-	void getDaysBetweenDates_shouldReturnDifference_whenDatesAreLocalDate() {
+	void getDaysBetweenDates_shouldReturnDifference_whenDeprecatedIgnoreTimeOverloadIsUsed() {
 		LocalDate dateFrom = LocalDate.of(114, 10, 3);
 		LocalDate dateTo = LocalDate.of(121, 10, 3);
 
 		assertThat(TimeTools.getDaysBetweenDates(dateFrom, dateTo, true)).isEqualTo(2557);
 		assertThat(TimeTools.getDaysBetweenDates(dateFrom, dateTo, false)).isEqualTo(2557);
+	}
+
+	@Test
+	void getDaysBetweenDates_shouldReturnSignedDifference_whenDatesAreLocalDate() {
+		LocalDate dateFrom = LocalDate.of(2024, 2, 28);
+		LocalDate dateTo = LocalDate.of(2024, 3, 1);
+
+		assertThat(TimeTools.getDaysBetweenDates(dateFrom, dateTo)).isEqualTo(2);
+		assertThat(TimeTools.getDaysBetweenDates(dateTo, dateFrom)).isEqualTo(-2);
+		assertThat(TimeTools.getDaysBetweenDates(dateFrom, dateFrom)).isZero();
 	}
 
 	@Test
