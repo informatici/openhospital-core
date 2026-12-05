@@ -111,7 +111,7 @@ public class PatientBrowserManager {
 	/**
 	 * Irreversibly anonymizes a {@link Patient}: overwrites the personal identification data with sentinel
 	 * values, removes the profile photo and every linked DICOM series, and marks the record as anonymized.
-	 * The clinical records are preserved for statistical use (GDPR right to erasure). This cannot be undone.
+	 * The clinical records are preserved for statistical use. This cannot be undone.
 	 *
 	 * @param patientId the code of the {@link Patient} to anonymize.
 	 * @return the anonymized {@link Patient}.
@@ -131,8 +131,7 @@ public class PatientBrowserManager {
 
 	/**
 	 * Best-effort removal of every DICOM series linked to the patient. DICOM is an optional module, so a
-	 * missing/failing configuration is logged and does not abort the anonymization of the patient data,
-	 * which is the GDPR-critical part.
+	 * missing/failing configuration is logged and does not abort the anonymization of the patient data.
 	 */
 	private void deletePatientDicom(int patientId) {
 		try {
@@ -146,7 +145,7 @@ public class PatientBrowserManager {
 			}
 		} catch (Exception e) {
 			// Best-effort: the DICOM module may be unavailable (e.g. when running outside the GUI context), which
-			// must not abort the anonymization of the patient data, the GDPR-critical part.
+			// must not abort the anonymization of the patient data.
 			LOGGER.warn("Could not remove DICOM images for anonymized patient {}: {}", patientId, e.getMessage());
 		}
 	}

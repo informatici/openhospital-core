@@ -238,7 +238,7 @@ public class PatientIoOperations {
 
 	/**
 	 * Irreversibly anonymizes the personal identification data of a {@link Patient}, keeping the clinical
-	 * records (admissions, lab, OPD, therapies, ...) for statistical use (GDPR right to erasure). The
+	 * records (admissions, lab, OPD, therapies, ...) for statistical use. The
 	 * {@link PatientPersonalData} is anonymized, its copies in other tables are overwritten with {@link #ANONYMIZED_TEXT}, the SMS
 	 * reminders not sent yet are removed, the profile photo is removed and the {@code anonymized} flag is set. Notes are
 	 * left as they are. The caller is responsible for removing any linked DICOM images.
@@ -257,7 +257,7 @@ public class PatientIoOperations {
 			patient.setBirthDate(patient.getBirthDate().withDayOfYear(1));
 		}
 		// Remove the profile photo: when photos are stored on the filesystem delete the file too, but always
-		// detach the DB relation so no profile photo remains linked to the record (GDPR erasure).
+		// detach the DB relation so no profile photo remains linked to the record.
 		if (!LOAD_FROM_DB.equals(GeneralData.PATIENTPHOTOSTORAGE)) {
 			fileSystemPatientPhotoRepository.delete(GeneralData.PATIENTPHOTOSTORAGE, patient.getCode());
 		}

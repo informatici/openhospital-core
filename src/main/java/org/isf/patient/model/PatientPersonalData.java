@@ -43,7 +43,7 @@ public enum PatientPersonalData {
 	MARITAL_STATUS("PAT_MAR_STAT", Patient::getMaritalStatus, Patient::setMaritalStatus, PatientPersonalData.UNKNOWN_KEY),
 	PROFESSION("PAT_PROFESSION", Patient::getProfession, Patient::setProfession, PatientPersonalData.UNKNOWN_KEY);
 
-	/** Written over the personal data in free text when a patient is anonymized (GDPR right to erasure). */
+	/** Written over the personal data in free text when a patient is anonymized. */
 	public static final String ANONYMIZED_TEXT = "ANONYMIZED";
 
 	private static final String UNKNOWN_KEY = "unknown";

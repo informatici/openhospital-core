@@ -8207,7 +8207,7 @@ INSERT INTO `oh_permissions` VALUES (168,'usergroups.create','','1',NULL,NULL,NU
 INSERT INTO `oh_permissions` VALUES (169,'usergroups.read','','1',NULL,NULL,NULL,NULL);
 INSERT INTO `oh_permissions` VALUES (170,'usergroups.update','','1',NULL,NULL,NULL,NULL);
 INSERT INTO `oh_permissions` VALUES (171,'usergroups.delete','','1',NULL,NULL,NULL,NULL);
-INSERT INTO `oh_permissions` VALUES (172,'patient.anonymize','Anonymize a patient (GDPR right to erasure)','1',NULL,NULL,NULL,NULL);
+INSERT INTO `oh_permissions` VALUES (172,'patient.anonymize','Anonymize a patient','1',NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `oh_permissions` ENABLE KEYS */;
 UNLOCK TABLES;
 
