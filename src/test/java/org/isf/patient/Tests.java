@@ -24,6 +24,7 @@ package org.isf.patient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.isf.utils.pii.PersonallyIdentifiableInformation.ANONYMIZED_TEXT;
 
 import java.io.File;
@@ -59,9 +60,11 @@ import org.isf.opd.TestOpd;
 import org.isf.opd.model.Opd;
 import org.isf.patient.manager.PatientBrowserManager;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientNote;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperationRepository;
 import org.isf.patient.service.PatientIoOperations;
+import org.isf.patient.service.PatientNotesProvider;
 import org.isf.priceslist.TestPriceList;
 import org.isf.priceslist.model.PriceList;
 import org.isf.priceslist.service.PricesListIoOperationRepository;
@@ -92,6 +95,8 @@ class Tests extends OHCoreTestCase {
 	private static TestExam testExam;
 	private static TestLaboratory testLaboratory;
 
+	@Autowired
+	List<PatientNotesProvider> patientNotesProviders;
 	@Autowired
 	PatientIoOperations patientIoOperation;
 	@Autowired
@@ -865,6 +870,39 @@ class Tests extends OHCoreTestCase {
 		Patient reloaded = patientIoOperation.getPatient(code);
 		assertThat(reloaded).isNotNull();
 		assertThat(reloaded.isAnonymized()).isTrue();
+	}
+
+	@Test
+	void testMgrGetPatientNotes() throws Exception {
+		Patient patient = testPatient.setup(false);
+		patient.setNote("Patient note");
+		Patient otherPatient = testPatient.setup(false);
+		patientIoOperationRepository.saveAndFlush(patient);
+		patientIoOperationRepository.saveAndFlush(otherPatient);
+		ExamType examType = examTypeIoOperationRepository.saveAndFlush(testExamType.setup(false));
+		Exam exam = examIoOperationRepository.saveAndFlush(testExam.setup(examType, 1, false));
+		Laboratory laboratory = testLaboratory.setup(exam, patient, false);
+		laboratory.setNote("Laboratory note");
+		labIoOperationRepository.saveAndFlush(laboratory);
+		Laboratory emptyNote = testLaboratory.setup(exam, patient, false);
+		emptyNote.setNote(" ");
+		labIoOperationRepository.saveAndFlush(emptyNote);
+		labIoOperationRepository.saveAndFlush(testLaboratory.setup(exam, otherPatient, false));
+
+		List<PatientNote> notes = patientBrowserManager.getPatientNotes(patient.getCode());
+
+		assertThat(notes).extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
+				.containsExactly(tuple("patient", patient.getCode(), "Patient note"), tuple("laboratory", laboratory.getCode(), "Laboratory note"));
+	}
+
+	@Test
+	void testNotesProvidersAreRegistered() {
+		assertThat(patientNotesProviders).hasSize(9);
+	}
+
+	@Test
+	void testMgrGetPatientNotesUnknownPatientThrows() {
+		assertThatThrownBy(() -> patientBrowserManager.getPatientNotes(-1)).isInstanceOf(OHServiceException.class);
 	}
 
 	@Test

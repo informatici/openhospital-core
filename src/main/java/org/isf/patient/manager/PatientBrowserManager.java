@@ -22,7 +22,9 @@
 package org.isf.patient.manager;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,9 +41,11 @@ import org.isf.dicom.manager.DicomManagerInterface;
 import org.isf.dicom.model.FileDicom;
 import org.isf.generaldata.MessageBundle;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientNote;
 import org.isf.patient.model.PatientPii;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperations;
+import org.isf.patient.service.PatientNotesProvider;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
@@ -62,14 +66,18 @@ public class PatientBrowserManager {
 
 	private final BillBrowserManager billManager;
 
+	private final List<PatientNotesProvider> notesProviders;
+
 	protected LinkedHashMap<String, String> maritalHashMap;
 
 	protected LinkedHashMap<String, String> professionHashMap;
 
-	public PatientBrowserManager(PatientIoOperations ioOperations, AdmissionBrowserManager admissionManager, BillBrowserManager billManager) {
+	public PatientBrowserManager(PatientIoOperations ioOperations, AdmissionBrowserManager admissionManager, BillBrowserManager billManager,
+		List<PatientNotesProvider> notesProviders) {
 		this.ioOperations = ioOperations;
 		this.admissionManager = admissionManager;
 		this.billManager = billManager;
+		this.notesProviders = notesProviders;
 	}
 
 	/**
@@ -127,6 +135,28 @@ public class PatientBrowserManager {
 		}
 		deletePatientDicom(patientId);
 		return ioOperations.anonymizePatient(patient);
+	}
+
+	/**
+	 * Returns the non-empty notes of a {@link Patient}, in the patient record and in the records linked to it, oldest first.
+	 * Anonymization does not change notes: they are listed for the user to review by hand.
+	 *
+	 * @param patientId the code of the {@link Patient}.
+	 * @return the notes of the patient.
+	 * @throws OHServiceException if the patient does not exist.
+	 */
+	public List<PatientNote> getPatientNotes(int patientId) throws OHServiceException {
+		Patient patient = ioOperations.getPatient(patientId);
+		if (patient == null) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.patient.patientnotfound.msg")));
+		}
+		List<PatientNote> notes = new ArrayList<>();
+		PatientNote.addIfPresent(notes, "patient", patient.getCode(), null, patient.getNote());
+		for (PatientNotesProvider provider : notesProviders) {
+			notes.addAll(provider.getNotes(patient));
+		}
+		notes.sort(Comparator.comparing(PatientNote::date, Comparator.nullsFirst(Comparator.<LocalDateTime>naturalOrder())));
+		return notes;
 	}
 
 	/**
