@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -23,6 +23,7 @@ package org.isf.patient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.File;
 import java.io.IOException;
@@ -35,9 +36,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.persistence.EntityManager;
+
 import org.assertj.core.api.Condition;
 import org.isf.OHCoreTestCase;
+import org.isf.accounting.TestBill;
+import org.isf.accounting.model.Bill;
+import org.isf.accounting.service.AccountingBillIoOperationRepository;
+import org.isf.exa.TestExam;
+import org.isf.exa.model.Exam;
+import org.isf.exa.service.ExamIoOperationRepository;
+import org.isf.exatype.TestExamType;
+import org.isf.exatype.model.ExamType;
+import org.isf.exatype.service.ExamTypeIoOperationRepository;
 import org.isf.generaldata.GeneralData;
+import org.isf.generaldata.MessageBundle;
+import org.isf.lab.TestLaboratory;
+import org.isf.lab.model.Laboratory;
+import org.isf.lab.service.LabIoOperationRepository;
 import org.isf.opd.TestOpd;
 import org.isf.opd.model.Opd;
 import org.isf.patient.manager.PatientBrowserManager;
@@ -45,8 +61,15 @@ import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperationRepository;
 import org.isf.patient.service.PatientIoOperations;
+import org.isf.priceslist.TestPriceList;
+import org.isf.priceslist.model.PriceList;
+import org.isf.priceslist.service.PricesListIoOperationRepository;
+import org.isf.sms.model.Sms;
+import org.isf.sms.service.SmsIoOperationRepository;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,8 +81,15 @@ import org.springframework.data.domain.Pageable;
 
 class Tests extends OHCoreTestCase {
 
+	private static final String SMS_NUMBER = "+39123456789";
+
 	private static TestPatient testPatient;
 	private static TestOpd testOpd;
+	private static TestPriceList testPriceList;
+	private static TestBill testBill;
+	private static TestExamType testExamType;
+	private static TestExam testExam;
+	private static TestLaboratory testLaboratory;
 
 	@Autowired
 	PatientIoOperations patientIoOperation;
@@ -67,12 +97,31 @@ class Tests extends OHCoreTestCase {
 	PatientIoOperationRepository patientIoOperationRepository;
 	@Autowired
 	PatientBrowserManager patientBrowserManager;
+	@Autowired
+	PricesListIoOperationRepository priceListIoOperationRepository;
+	@Autowired
+	AccountingBillIoOperationRepository accountingBillIoOperationRepository;
+	@Autowired
+	ExamTypeIoOperationRepository examTypeIoOperationRepository;
+	@Autowired
+	ExamIoOperationRepository examIoOperationRepository;
+	@Autowired
+	LabIoOperationRepository labIoOperationRepository;
+	@Autowired
+	SmsIoOperationRepository smsIoOperationRepository;
+	@Autowired
+	EntityManager entityManager;
 
 	@BeforeAll
 	static void setUpClass() {
 		GeneralData.PATIENTPHOTOSTORAGE = "DB";
 		testPatient = new TestPatient();
 		testOpd = new TestOpd();
+		testPriceList = new TestPriceList();
+		testBill = new TestBill();
+		testExamType = new TestExamType();
+		testExam = new TestExam();
+		testLaboratory = new TestLaboratory();
 	}
 
 	@BeforeEach
@@ -792,6 +841,133 @@ class Tests extends OHCoreTestCase {
 		assertThat(obsoletePatientResult).isNotNull();
 		assertThat(obsoletePatientResult.getDeleted()).isEqualTo('Y');
 		assertThat(mergedPatientResult.getDeleted()).isEqualTo('N');
+	}
+
+	@Test
+	void testMgrAnonymizePatient() throws Exception {
+		Integer code = setupTestPatient(false);
+		int birthYear = patientIoOperation.getPatient(code).getBirthDate().getYear();
+
+		Patient anonymized = patientBrowserManager.anonymizePatient(code);
+
+		assertThat(anonymized.isAnonymized()).isTrue();
+		assertThat(anonymized.getFirstName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getSecondName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getTaxCode()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getAddress()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getNextKin()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getMaritalStatus()).isEqualTo("unknown");
+		assertThat(anonymized.getProfession()).isEqualTo("unknown");
+		// only the birth year is kept, the exact day/month is dropped
+		assertThat(anonymized.getBirthDate()).isEqualTo(LocalDate.of(birthYear, 1, 1));
+		// the record itself is preserved (not logically deleted), only the identifying data is erased
+		Patient reloaded = patientIoOperation.getPatient(code);
+		assertThat(reloaded).isNotNull();
+		assertThat(reloaded.isAnonymized()).isTrue();
+	}
+
+	@Test
+	void testMgrAnonymizePatientAlreadyAnonymizedThrows() throws Exception {
+		Integer code = setupTestPatient(false);
+		patientBrowserManager.anonymizePatient(code);
+
+		assertThatThrownBy(() -> patientBrowserManager.anonymizePatient(code)).isInstanceOf(OHServiceException.class);
+	}
+
+	@Test
+	void testMgrAnonymizePatientLinkedData() throws Exception {
+		Patient patient = testPatient.setup(false);
+		Patient otherPatient = testPatient.setup(false);
+		patientIoOperationRepository.saveAndFlush(patient);
+		patientIoOperationRepository.saveAndFlush(otherPatient);
+		PriceList priceList = testPriceList.setup(false);
+		priceListIoOperationRepository.saveAndFlush(priceList);
+		Bill bill = accountingBillIoOperationRepository.saveAndFlush(testBill.setup(priceList, patient, null, false));
+		Bill otherPatientBill = accountingBillIoOperationRepository.saveAndFlush(testBill.setup(priceList, otherPatient, null, false));
+		int billLock = bill.getLock();
+		ExamType examType = examTypeIoOperationRepository.saveAndFlush(testExamType.setup(false));
+		Exam exam = examIoOperationRepository.saveAndFlush(testExam.setup(examType, 1, false));
+		Laboratory laboratory = labIoOperationRepository.saveAndFlush(testLaboratory.setup(exam, patient, false));
+		Laboratory otherPatientLaboratory = labIoOperationRepository.saveAndFlush(testLaboratory.setup(exam, otherPatient, false));
+		Sms pendingSms = smsIoOperationRepository.saveAndFlush(reminder(patient, null));
+		Sms sentSms = smsIoOperationRepository.saveAndFlush(reminder(patient, LocalDateTime.now()));
+		Sms otherPatientSms = smsIoOperationRepository.saveAndFlush(reminder(otherPatient, null));
+
+		patientBrowserManager.anonymizePatient(patient.getCode());
+		// the copies are updated in the database: read them again instead of the entities already loaded
+		entityManager.clear();
+
+		Bill anonymizedBill = accountingBillIoOperationRepository.findById(bill.getId()).orElseThrow();
+		assertThat(anonymizedBill.getPatName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		// a bill opened before the anonymization cannot be saved back with the real name
+		assertThat(anonymizedBill.getLock()).isEqualTo(billLock + 1);
+		assertThat(labIoOperationRepository.findById(laboratory.getCode()).orElseThrow().getPatName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		// the copies of the other patient are left as they are
+		assertThat(accountingBillIoOperationRepository.findById(otherPatientBill.getId()).orElseThrow().getPatName()).isEqualTo("TestPatName");
+		assertThat(labIoOperationRepository.findById(otherPatientLaboratory.getCode()).orElseThrow().getPatName()).isEqualTo("TestPatientName");
+		// a reminder not sent yet would still reach the patient, a sent one only keeps no number
+		assertThat(smsIoOperationRepository.findById(pendingSms.getSmsId())).isEmpty();
+		assertThat(smsIoOperationRepository.findById(sentSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(smsIoOperationRepository.findById(otherPatientSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(SMS_NUMBER);
+	}
+
+	@Test
+	void testMgrSavePatientAnonymizedPersonalDataChangeThrows() throws Exception {
+		Integer code = setupTestPatient(false);
+		patientBrowserManager.anonymizePatient(code);
+		Patient patient = patientBrowserManager.getPatientById(code);
+		patient.setProfession("medicine");
+
+		assertThatThrownBy(() -> patientBrowserManager.savePatient(patient)).isInstanceOf(OHDataValidationException.class);
+		// reading the stored data did not write the change to the database
+		entityManager.clear();
+		assertThat(patientBrowserManager.getPatientById(code).getProfession()).isEqualTo("unknown");
+	}
+
+	@Test
+	void testMgrSavePatientAnonymizedKeepsTheFlag() throws Exception {
+		Integer code = setupTestPatient(false);
+		patientBrowserManager.anonymizePatient(code);
+		Patient patient = patientBrowserManager.getPatientById(code);
+		// a client that does not send the flag
+		patient.setAnonymized(false);
+		patient.setBloodType("0+");
+		// a client that does not send these fields
+		patient.setMaritalStatus(null);
+		patient.setNextKin(null);
+		LocalDate storedBirthDate = patient.getBirthDate();
+		// the GUI recomputes the birth date from the age at every save
+		patient.setBirthDate(LocalDate.now().minusYears(40));
+
+		patientBrowserManager.savePatient(patient);
+
+		Patient saved = patientBrowserManager.getPatientById(code);
+		assertThat(saved.isAnonymized()).isTrue();
+		assertThat(saved.getBloodType()).isEqualTo("0+");
+		assertThat(saved.getBirthDate()).isEqualTo(storedBirthDate);
+		assertThat(saved.getMaritalStatus()).isEqualTo("unknown");
+		assertThat(saved.getNextKin()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+	}
+
+	@Test
+	void testMgrMergePatientAnonymizedThrows() throws Exception {
+		Integer code = setupTestPatient(false);
+		Integer otherCode = setupTestPatient(false);
+		patientBrowserManager.anonymizePatient(otherCode);
+		Patient patient = patientBrowserManager.getPatientById(code);
+		Patient anonymized = patientBrowserManager.getPatientById(otherCode);
+
+		String anonymizedMessage = MessageBundle.getMessage("angal.admission.cannotmergeanonymizedpatients.msg");
+		Throwable thrown = catchThrowable(() -> patientBrowserManager.mergePatient(patient, anonymized));
+
+		assertThat(thrown).isInstanceOf(OHDataValidationException.class);
+		assertThat(((OHDataValidationException) thrown).getMessages()).extracting(OHExceptionMessage::getMessage).contains(anonymizedMessage);
+		assertThat(patientBrowserManager.getPatientById(otherCode)).isNotNull();
+	}
+
+	private static Sms reminder(Patient patient, LocalDateTime sent) {
+		String patientCode = String.valueOf(patient.getCode());
+		return new Sms(0, LocalDateTime.now(), LocalDateTime.now().plusDays(1), SMS_NUMBER, "Reminder", sent, "admin", "visit", patientCode);
 	}
 
 	private Integer setupTestPatient(boolean usingSet) throws OHException {
