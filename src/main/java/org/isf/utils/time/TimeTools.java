@@ -125,7 +125,7 @@ public class TimeTools {
 	 * @param to
 	 * @param ignoreTime ignored because {@link LocalDate} has no time component
 	 * @return the number of days, negative if from is after to
-	 * @deprecated Use {@link #getDaysBetweenDates(LocalDate, LocalDate)} instead.
+	 * @deprecated Use {@link #getDaysBetweenDates(LocalDate, LocalDate)}; to be removed after OP-1585
 	 */
 	@Deprecated
 	public static int getDaysBetweenDates(LocalDate from, LocalDate to, boolean ignoreTime) {
