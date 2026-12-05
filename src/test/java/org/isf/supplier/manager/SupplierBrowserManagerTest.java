@@ -62,24 +62,6 @@ class SupplierBrowserManagerTest extends OHCoreTestCase {
 	}
 
 	@Test
-	void getAll_shouldIncludeSavedSupplier_whenLoadedViaIoOperation() throws Exception {
-		int code = setupTestSupplier(false);
-		Supplier foundSupplier = supplierIoOperation.getByID(code);
-		assertThat(foundSupplier).isNotNull();
-		List<Supplier> suppliers = supplierBrowserManager.getAll();
-		assertThat(suppliers).contains(foundSupplier);
-	}
-
-	@Test
-	void getList_shouldIncludeSavedSupplier_whenLoadedViaIoOperation() throws Exception {
-		int code = setupTestSupplier(false);
-		Supplier foundSupplier = supplierIoOperation.getByID(code);
-		assertThat(foundSupplier).isNotNull();
-		List<Supplier> suppliers = supplierBrowserManager.getList();
-		assertThat(suppliers).contains(foundSupplier);
-	}
-
-	@Test
 	void saveOrUpdate_shouldSaveSupplier() throws Exception {
 		Supplier supplier = testSupplier.setup(true);
 		Supplier newSupplier = supplierBrowserManager.saveOrUpdate(supplier);

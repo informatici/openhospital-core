@@ -23,6 +23,8 @@ package org.isf.supplier.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.isf.OHCoreTestCase;
 import org.isf.supplier.TestSupplier;
 import org.isf.supplier.model.Supplier;
@@ -65,6 +67,24 @@ class SupplierOperationsTest extends OHCoreTestCase {
 		Supplier foundSupplier = supplierIoOperation.getByID(code);
 		assertThat(foundSupplier).isNotNull();
 		checkSupplierIntoDb(foundSupplier.getSupId());
+	}
+
+	@Test
+	void getAll_shouldIncludeSavedSupplier() throws Exception {
+		int code = setupTestSupplier(false);
+		Supplier foundSupplier = supplierIoOperation.getByID(code);
+		assertThat(foundSupplier).isNotNull();
+		List<Supplier> suppliers = supplierIoOperation.getAll();
+		assertThat(suppliers).contains(foundSupplier);
+	}
+
+	@Test
+	void getList_shouldIncludeSavedSupplier() throws Exception {
+		int code = setupTestSupplier(false);
+		Supplier foundSupplier = supplierIoOperation.getByID(code);
+		assertThat(foundSupplier).isNotNull();
+		List<Supplier> suppliers = supplierIoOperation.getList();
+		assertThat(suppliers).contains(foundSupplier);
 	}
 
 	private int setupTestSupplier(boolean usingSet) throws OHException {
