@@ -758,7 +758,7 @@ CREATE TABLE `oh_billitems` (
   `BLI_IS_PRICE` tinyint(1) NOT NULL,
   `BLI_ID_PRICE` varchar(10) DEFAULT NULL,
   `BLI_ITEM_DESC` varchar(100) DEFAULT NULL,
-  `BLI_ITEM_AMOUNT` double NOT NULL,
+  `BLI_ITEM_AMOUNT` decimal(19,2) NOT NULL,
   `BLI_QTY` int(11) NOT NULL,
   `BLI_CREATED_BY` varchar(50) DEFAULT NULL,
   `BLI_CREATED_DATE` datetime DEFAULT NULL,
@@ -1063,7 +1063,7 @@ CREATE TABLE `oh_billpayments` (
   `BLP_ID` int(11) NOT NULL AUTO_INCREMENT,
   `BLP_ID_BILL` int(11) DEFAULT NULL,
   `BLP_DATE` datetime NOT NULL,
-  `BLP_AMOUNT` double NOT NULL,
+  `BLP_AMOUNT` decimal(19,2) NOT NULL,
   `BLP_USR_ID_A` varchar(50) NOT NULL DEFAULT 'admin',
   `BLP_CREATED_BY` varchar(50) DEFAULT NULL,
   `BLP_CREATED_DATE` datetime DEFAULT NULL,
@@ -1320,8 +1320,8 @@ CREATE TABLE `oh_bills` (
   `BLL_ID_PAT` int(11) DEFAULT NULL,
   `BLL_PAT_NAME` varchar(100) DEFAULT NULL,
   `BLL_STATUS` varchar(1) DEFAULT NULL,
-  `BLL_AMOUNT` double DEFAULT NULL,
-  `BLL_BALANCE` double DEFAULT NULL,
+  `BLL_AMOUNT` decimal(19,2) DEFAULT NULL,
+  `BLL_BALANCE` decimal(19,2) DEFAULT NULL,
   `BLL_USR_ID_A` varchar(50) NOT NULL DEFAULT 'admin',
   `BLL_ADM_ID` int(11) DEFAULT NULL,
   `BLL_CREATED_BY` varchar(50) DEFAULT NULL,
@@ -2637,6 +2637,7 @@ CREATE TABLE `oh_grouppermission` (
   `GP_LAST_MODIFIED_BY` varchar(50) DEFAULT NULL,
   `GP_LAST_MODIFIED_DATE` datetime DEFAULT NULL,
   PRIMARY KEY (`GP_ID`),
+  UNIQUE KEY `UX_GP_GROUP_PERM` (`GP_UG_ID_A`,`GP_P_ID_A`),
   KEY `FK_GROUPPERMISSION_CREATED_BY_IDX` (`GP_CREATED_BY`),
   KEY `FK_GROUPPERMISSION_LAST_MODIFIED_BY_IDX` (`GP_LAST_MODIFIED_BY`),
   CONSTRAINT `FK_GROUPPERMISSION_CREATED_BY` FOREIGN KEY (`GP_CREATED_BY`) REFERENCES `oh_user` (`US_ID_A`) ON DELETE NO ACTION ON UPDATE NO ACTION,
@@ -3693,11 +3694,11 @@ CREATE TABLE `oh_medicaldsr` (
   `MDSR_MDSRT_ID_A` char(1) NOT NULL,
   `MDSR_CODE` varchar(5) NOT NULL,
   `MDSR_DESC` varchar(100) NOT NULL,
-  `MDSR_MIN_STOCK_QTI` float NOT NULL DEFAULT 0,
+  `MDSR_MIN_STOCK_QTI` int(11) NOT NULL DEFAULT 0,
   `MDSR_INI_STOCK_QTI` float NOT NULL DEFAULT 0,
   `MDSR_PCS_X_PCK` int(11) NOT NULL,
-  `MDSR_IN_QTI` float NOT NULL DEFAULT 0,
-  `MDSR_OUT_QTI` float NOT NULL DEFAULT 0,
+  `MDSR_IN_QTI` int(11) NOT NULL DEFAULT 0,
+  `MDSR_OUT_QTI` int(11) NOT NULL DEFAULT 0,
   `MDSR_LOCK` int(11) NOT NULL DEFAULT 0,
   `MDSR_DELETED` char(1) NOT NULL DEFAULT 'N',
   `MDSR_CREATED_BY` varchar(50) DEFAULT NULL,
@@ -4203,8 +4204,8 @@ DROP TABLE IF EXISTS `oh_medicaldsrinventoryrow`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `oh_medicaldsrinventoryrow` (
   `MINVTR_ID` int(11) NOT NULL AUTO_INCREMENT,
-  `MINVTR_THEORETIC_QTY` float NOT NULL DEFAULT 0,
-  `MINVTR_REAL_QTY` float NOT NULL DEFAULT 0,
+  `MINVTR_THEORETIC_QTY` decimal(19,2) NOT NULL DEFAULT 0.00,
+  `MINVTR_REAL_QTY` decimal(19,2) NOT NULL DEFAULT 0.00,
   `MINVTR_INVT_ID` int(11) NOT NULL,
   `MINVTR_MDSR_ID` int(11) NOT NULL,
   `MINVTR_LT_ID_A` varchar(50) DEFAULT NULL,
@@ -4253,7 +4254,7 @@ CREATE TABLE `oh_medicaldsrlot` (
   `LT_MDSR_ID` int(11) NOT NULL,
   `LT_PREP_DATE` datetime NOT NULL,
   `LT_DUE_DATE` datetime NOT NULL,
-  `LT_COST` double DEFAULT NULL,
+  `LT_COST` decimal(19,2) DEFAULT NULL,
   `LT_LOCK` int(11) NOT NULL DEFAULT 0,
   `LT_CREATED_BY` varchar(50) DEFAULT NULL,
   `LT_CREATED_DATE` datetime DEFAULT NULL,
@@ -4469,7 +4470,7 @@ CREATE TABLE `oh_medicaldsrstockmov` (
   `MMV_MMVT_ID_A` varchar(10) NOT NULL,
   `MMV_LT_ID_A` varchar(50) DEFAULT NULL,
   `MMV_DATE` datetime NOT NULL,
-  `MMV_QTY` float NOT NULL DEFAULT 0,
+  `MMV_QTY` int(11) NOT NULL DEFAULT 0,
   `MMV_FROM` int(11) DEFAULT NULL,
   `MMV_LOCK` int(11) NOT NULL DEFAULT 0,
   `MMV_REFNO` varchar(50) NOT NULL DEFAULT '',
@@ -4948,7 +4949,7 @@ CREATE TABLE `oh_medicaldsrstockmovward` (
   `MMVN_PAT_WEIGHT` float DEFAULT NULL,
   `MMVN_DESC` varchar(100) NOT NULL,
   `MMVN_MDSR_ID` varchar(100) NOT NULL,
-  `MMVN_MDSR_QTY` float NOT NULL,
+  `MMVN_MDSR_QTY` decimal(19,2) NOT NULL,
   `MMVN_MDSR_UNITS` varchar(10) NOT NULL,
   `MMVN_CREATED_BY` varchar(50) DEFAULT NULL,
   `MMVN_WRD_ID_A_FROM` varchar(1) DEFAULT NULL,
@@ -5200,8 +5201,8 @@ DROP TABLE IF EXISTS `oh_medicaldsrward`;
 CREATE TABLE `oh_medicaldsrward` (
   `MDSRWRD_WRD_ID_A` char(3) NOT NULL,
   `MDSRWRD_MDSR_ID` int(11) NOT NULL,
-  `MDSRWRD_IN_QTI` float DEFAULT 0,
-  `MDSRWRD_OUT_QTI` float DEFAULT 0,
+  `MDSRWRD_IN_QTI` int(11) DEFAULT 0,
+  `MDSRWRD_OUT_QTI` decimal(19,2) DEFAULT 0.00,
   `MDSRWRD_LT_ID_A` varchar(50) NOT NULL,
   `MDSRWRD_CREATED_BY` varchar(50) DEFAULT NULL,
   `MDSRWRD_CREATED_DATE` datetime DEFAULT NULL,
@@ -6970,6 +6971,42 @@ INSERT INTO `oh_patient` VALUES (681,'Geonna','Revendul','Geonna Revendul','1988
 UNLOCK TABLES;
 
 --
+-- Table structure for table `oh_patient_admin_issue`
+--
+
+DROP TABLE IF EXISTS `oh_patient_admin_issue`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `oh_patient_admin_issue` (
+  `PAI_ID` int(11) NOT NULL AUTO_INCREMENT,
+  `PAI_PAT_ID` int(11) NOT NULL,
+  `PAI_REASON` varchar(255) NOT NULL,
+  `PAI_FROM` datetime NOT NULL,
+  `PAI_TO` datetime DEFAULT NULL,
+  `PAI_CREATED_BY` varchar(50) DEFAULT NULL,
+  `PAI_CREATED_DATE` datetime DEFAULT NULL,
+  `PAI_LAST_MODIFIED_BY` varchar(50) DEFAULT NULL,
+  `PAI_LAST_MODIFIED_DATE` datetime DEFAULT NULL,
+  `PAI_ACTIVE` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`PAI_ID`),
+  KEY `FK_PATIENT_ADMIN_ISSUE_PATIENT` (`PAI_PAT_ID`),
+  CONSTRAINT `FK_PATIENT_ADMIN_ISSUE_PATIENT` FOREIGN KEY (`PAI_PAT_ID`) REFERENCES `oh_patient` (`PAT_ID`) ON DELETE NO ACTION ON UPDATE NO ACTION
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `oh_patient_admin_issue`
+--
+
+LOCK TABLES `oh_patient_admin_issue` WRITE;
+/*!40000 ALTER TABLE `oh_patient_admin_issue` DISABLE KEYS */;
+INSERT INTO `oh_patient_admin_issue` VALUES (1,16,'Identity document still to be verified','2026-01-15 18:49:57',NULL,'admin','2026-01-15 18:49:57','admin','2026-01-15 18:49:57',1);
+INSERT INTO `oh_patient_admin_issue` VALUES (2,42,'Referral letter missing from the file','2025-11-03 09:12:00','2025-11-20 16:40:00','admin','2025-11-03 09:12:00','admin','2025-11-20 16:40:00',1);
+INSERT INTO `oh_patient_admin_issue` VALUES (3,42,'Registration form still to be signed','2026-01-15 18:53:17',NULL,'admin','2026-01-15 18:53:17','admin','2026-01-15 18:53:17',1);
+/*!40000 ALTER TABLE `oh_patient_admin_issue` ENABLE KEYS */;
+UNLOCK TABLES;
+
+--
 -- Table structure for table `oh_patient_consensus`
 --
 
@@ -7985,6 +8022,7 @@ CREATE TABLE `oh_permissions` (
   `P_LAST_MODIFIED_BY` varchar(50) DEFAULT NULL,
   `P_LAST_MODIFIED_DATE` datetime DEFAULT NULL,
   PRIMARY KEY (`P_ID_A`),
+  UNIQUE KEY `UX_PERMISSIONS_NAME` (`P_NAME`),
   KEY `FK_PERMISSIONS_CREATED_BY_IDX` (`P_CREATED_BY`),
   KEY `FK_PERMISSIONS_LAST_MODIFIED_BY_IDX` (`P_LAST_MODIFIED_BY`),
   CONSTRAINT `FK_PERMISSIONS_CREATED_BY` FOREIGN KEY (`P_CREATED_BY`) REFERENCES `oh_user` (`US_ID_A`) ON DELETE NO ACTION ON UPDATE NO ACTION,
@@ -8264,7 +8302,7 @@ CREATE TABLE `oh_prices` (
   `PRC_GRP` char(3) NOT NULL,
   `PRC_ITEM` varchar(10) NOT NULL,
   `PRC_DESC` varchar(100) NOT NULL,
-  `PRC_PRICE` double NOT NULL,
+  `PRC_PRICE` decimal(19,2) NOT NULL,
   `PRC_CREATED_BY` varchar(50) DEFAULT NULL,
   `PRC_CREATED_DATE` datetime DEFAULT NULL,
   `PRC_LAST_MODIFIED_BY` varchar(50) DEFAULT NULL,
