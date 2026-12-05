@@ -2615,7 +2615,6 @@ INSERT INTO `oh_groupmenu` VALUES (345,'admin','inventory',1,NULL,NULL,NULL,NULL
 INSERT INTO `oh_groupmenu` VALUES (346,'admin','inventoryward',1,NULL,NULL,NULL,NULL);
 INSERT INTO `oh_groupmenu` VALUES (347,'laboratorist','btnlaboratorynew',1,NULL,NULL,NULL,NULL);
 INSERT INTO `oh_groupmenu` VALUES (348,'laboratorist','btnlaboratoryedit',1,NULL,NULL,NULL,NULL);
-INSERT INTO `oh_groupmenu` VALUES (349,'admin','btnpatientanonymize',1,NULL,NULL,NULL,NULL);
 INSERT INTO `oh_groupmenu` VALUES (350,'admin','lotmanagement',1,NULL,NULL,NULL,NULL);
 /*!40000 ALTER TABLE `oh_groupmenu` ENABLE KEYS */;
 UNLOCK TABLES;
@@ -5457,7 +5456,6 @@ INSERT INTO `oh_menuitem` VALUES ('btnpatfoldadmrpt','angal.menu.btn.admchart','
 INSERT INTO `oh_menuitem` VALUES ('btnpatfolddicom','angal.menu.btn.dicom','angal.menu.dicom','x','D','btnadmpatientfolder','none','N',4);
 INSERT INTO `oh_menuitem` VALUES ('btnpatfoldopdrpt','angal.menu.btn.opdchart','angal.menu.opdchart','x','O','btnadmpatientfolder','none','N',1);
 INSERT INTO `oh_menuitem` VALUES ('btnpatfoldpatrpt','angal.menu.btn.patreport','angal.menu.patreport','x','R','btnadmpatientfolder','none','N',3);
-INSERT INTO `oh_menuitem` VALUES ('btnpatientanonymize','angal.menu.btn.btnpatientanonymize','angal.menu.btn.btnpatientanonymize','x','Z','admission','none','N',7);
 INSERT INTO `oh_menuitem` VALUES ('btnpatientvaccinedel','angal.common.delete','angal.common.delete','x','D','patientvaccine','none','N',2);
 INSERT INTO `oh_menuitem` VALUES ('btnpatientvaccineedit','angal.common.edit','angal.common.edit','x','E','patientvaccine','none','N',1);
 INSERT INTO `oh_menuitem` VALUES ('btnpatientvaccinenew','angal.common.new.btn','angal.common.new.btn','x','N','patientvaccine','none','N',0);
