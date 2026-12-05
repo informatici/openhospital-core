@@ -39,7 +39,7 @@ import org.isf.dicom.manager.DicomManagerInterface;
 import org.isf.dicom.model.FileDicom;
 import org.isf.generaldata.MessageBundle;
 import org.isf.patient.model.Patient;
-import org.isf.patient.model.PatientPersonalData;
+import org.isf.patient.model.PatientPii;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperations;
 import org.isf.utils.exception.OHDataValidationException;
@@ -95,7 +95,7 @@ public class PatientBrowserManager {
 
 	private static void validateAnonymizedPatient(Patient stored, Patient patient) throws OHDataValidationException {
 		boolean personalDataChanged = patient.getPatientProfilePhoto() != null && patient.getPatientProfilePhoto().getPhoto() != null;
-		for (PatientPersonalData data : PatientPersonalData.values()) {
+		for (PatientPii data : PatientPii.values()) {
 			if (data.get(patient) == null) {
 				// a field the client does not send (the REST API has no marital status nor profession) keeps the stored value
 				data.set(patient, data.get(stored));

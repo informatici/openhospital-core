@@ -36,8 +36,9 @@ import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.isf.generaldata.GeneralData;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientAnonymizedEvent;
 import org.isf.patient.model.PatientMergedEvent;
-import org.isf.patient.model.PatientPersonalData;
+import org.isf.patient.model.PatientPii;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.utils.db.AuditorAwareInterface;
 import org.isf.utils.db.TranslateOHServiceException;
@@ -45,6 +46,7 @@ import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PageInfo;
 import org.isf.utils.pagination.PagedResponse;
+import org.isf.utils.pii.PersonallyIdentifiableInformation;
 import org.isf.utils.time.TimeTools;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,19 +66,6 @@ public class PatientIoOperations {
 	public static final String LOAD_FROM_DB = "DB";
 
 	public static final char NOT_DELETED_STATUS = 'N';
-
-	public static final String ANONYMIZED_TEXT = PatientPersonalData.ANONYMIZED_TEXT;
-
-	/** Copies of the patient name kept in other tables, overwritten too: add a table here when another one copies personal data. */
-	private static final List<LinkedPersonalData> LINKED_PERSONAL_DATA = List.of(
-		new LinkedPersonalData("OH_BILLS", "BLL_PAT_NAME", "BLL_ID_PAT", "BLL_LOCK"),
-		new LinkedPersonalData("OH_LABORATORY", "LAB_PAT_NAME", "LAB_PAT_ID", "LAB_LOCK"));
-
-	/** The SMS reminders of visits and therapies hold the patient telephone; their module id is the patient code. */
-	private static final String SMS_OF_PATIENT = "SMS_MOD IN ('visit', 'therapy') AND SMS_MOD_ID = :patientCode";
-
-	private record LinkedPersonalData(String table, String column, String patientColumn, String lockColumn) {
-	}
 
 	private final PatientIoOperationRepository repository;
 
@@ -238,19 +227,17 @@ public class PatientIoOperations {
 
 	/**
 	 * Irreversibly anonymizes the personal identification data of a {@link Patient}, keeping the clinical
-	 * records (admissions, lab, OPD, therapies, ...) for statistical use. The
-	 * {@link PatientPersonalData} is anonymized, its copies in other tables are overwritten with {@link #ANONYMIZED_TEXT}, the SMS
-	 * reminders not sent yet are removed, the profile photo is removed and the {@code anonymized} flag is set. Notes are
-	 * left as they are. The caller is responsible for removing any linked DICOM images.
+	 * records (admissions, lab, OPD, therapies, ...) for statistical use. The {@link PatientPii} is anonymized, the
+	 * profile photo is removed, the {@code anonymized} flag is set and a {@link PatientAnonymizedEvent} lets the other
+	 * modules anonymize their copies of the patient data. Notes are left as they are. The caller is responsible for
+	 * removing any linked DICOM images.
 	 *
 	 * @param patient the {@link Patient} to anonymize.
 	 * @return the anonymized {@link Patient}.
 	 * @throws OHServiceException
 	 */
 	public Patient anonymizePatient(Patient patient) throws OHServiceException {
-		for (PatientPersonalData data : PatientPersonalData.values()) {
-			data.anonymize(patient);
-		}
+		PersonallyIdentifiableInformation.anonymizeAll(PatientPii.class, patient);
 		if (patient.getBirthDate() != null) {
 			// Keep only the birth year (needed for age statistics) and drop the exact day/month, which would
 			// otherwise remain a re-identifying detail.
@@ -263,7 +250,7 @@ public class PatientIoOperations {
 		}
 		patient.setPatientProfilePhoto(null);
 		patient.setAnonymized(true);
-		anonymizeLinkedPersonalData(patient.getCode());
+		applicationEventPublisher.publishEvent(new PatientAnonymizedEvent(patient));
 		return repository.saveAndFlush(patient);
 	}
 
@@ -271,10 +258,10 @@ public class PatientIoOperations {
 	 * Returns the personal data of an anonymized {@link Patient} as stored in the database, ignoring the changes not saved yet.
 	 *
 	 * @param code the patient code
-	 * @return the stored birth date and {@link PatientPersonalData}, or {@code null} if the patient does not exist or is not anonymized
+	 * @return the stored birth date and {@link PatientPii}, or {@code null} if the patient does not exist or is not anonymized
 	 */
 	public Patient getStoredAnonymizedPatient(Integer code) {
-		String columns = Arrays.stream(PatientPersonalData.values()).map(PatientPersonalData::getColumn).collect(Collectors.joining(", "));
+		String columns = Arrays.stream(PatientPii.values()).map(PatientPii::getColumn).collect(Collectors.joining(", "));
 		// no flush before reading: the changes about to be validated must not reach the database
 		List<?> rows = entityManager.createNativeQuery("SELECT PAT_BDATE, " + columns + " FROM OH_PATIENT WHERE PAT_ANONYMIZED = 1 AND PAT_ID = :code")
 			.setParameter("code", code)
@@ -286,32 +273,12 @@ public class PatientIoOperations {
 		Object[] row = (Object[]) rows.get(0);
 		Patient stored = new Patient();
 		stored.setBirthDate(row[0] instanceof Date date ? date.toLocalDate() : (LocalDate) row[0]);
-		PatientPersonalData[] personalData = PatientPersonalData.values();
+		PatientPii[] personalData = PatientPii.values();
 		for (int i = 0; i < personalData.length; i++) {
 			personalData[i].set(stored, (String) row[i + 1]);
 		}
 		stored.setAnonymized(true);
 		return stored;
-	}
-
-	private void anonymizeLinkedPersonalData(Integer patientCode) {
-		for (LinkedPersonalData data : LINKED_PERSONAL_DATA) {
-			// the lock is raised so that a record opened before the anonymization cannot be saved back with the real name
-			String setColumns = data.column() + " = :text, " + data.lockColumn() + " = " + data.lockColumn() + " + 1";
-			entityManager.createNativeQuery("UPDATE " + data.table() + " SET " + setColumns + " WHERE " + data.patientColumn() + " = :patientCode")
-				.setParameter("text", ANONYMIZED_TEXT)
-				.setParameter("patientCode", patientCode)
-				.executeUpdate();
-		}
-		// reminders not sent yet would still reach the patient: they are removed, the sent ones only lose the number
-		String smsModuleId = String.valueOf(patientCode);
-		entityManager.createNativeQuery("DELETE FROM OH_SMS WHERE SMS_DATE_SENT IS NULL AND " + SMS_OF_PATIENT)
-			.setParameter("patientCode", smsModuleId)
-			.executeUpdate();
-		entityManager.createNativeQuery("UPDATE OH_SMS SET SMS_NUMBER = :text WHERE " + SMS_OF_PATIENT)
-			.setParameter("text", ANONYMIZED_TEXT)
-			.setParameter("patientCode", smsModuleId)
-			.executeUpdate();
 	}
 
 	/**

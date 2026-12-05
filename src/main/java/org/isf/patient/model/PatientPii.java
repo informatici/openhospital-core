@@ -24,27 +24,26 @@ package org.isf.patient.model;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
+import org.isf.utils.pii.PersonallyIdentifiableInformation;
+
 /**
- * The personal data of a {@link Patient} that is overwritten when the patient is anonymized and cannot be changed afterwards.
+ * The fields of a {@link Patient} that are overwritten when the patient is anonymized and cannot be changed afterwards.
  * Notes are free text and are not listed: the user has to review them by hand.
  */
-public enum PatientPersonalData {
+public enum PatientPii implements PersonallyIdentifiableInformation<Patient> {
 
-	FIRST_NAME("PAT_FNAME", Patient::getFirstName, Patient::setFirstName, PatientPersonalData.ANONYMIZED_TEXT),
-	SECOND_NAME("PAT_SNAME", Patient::getSecondName, Patient::setSecondName, PatientPersonalData.ANONYMIZED_TEXT),
-	MOTHER_NAME("PAT_MOTH_NAME", Patient::getMotherName, Patient::setMotherName, PatientPersonalData.ANONYMIZED_TEXT),
-	FATHER_NAME("PAT_FATH_NAME", Patient::getFatherName, Patient::setFatherName, PatientPersonalData.ANONYMIZED_TEXT),
-	NEXT_KIN("PAT_NEXT_KIN", Patient::getNextKin, Patient::setNextKin, PatientPersonalData.ANONYMIZED_TEXT),
-	ADDRESS("PAT_ADDR", Patient::getAddress, Patient::setAddress, PatientPersonalData.ANONYMIZED_TEXT),
-	CITY("PAT_CITY", Patient::getCity, Patient::setCity, PatientPersonalData.ANONYMIZED_TEXT),
-	TELEPHONE("PAT_TELE", Patient::getTelephone, Patient::setTelephone, PatientPersonalData.ANONYMIZED_TEXT),
-	TAX_CODE("PAT_TAXCODE", Patient::getTaxCode, Patient::setTaxCode, PatientPersonalData.ANONYMIZED_TEXT),
+	FIRST_NAME("PAT_FNAME", Patient::getFirstName, Patient::setFirstName),
+	SECOND_NAME("PAT_SNAME", Patient::getSecondName, Patient::setSecondName),
+	MOTHER_NAME("PAT_MOTH_NAME", Patient::getMotherName, Patient::setMotherName),
+	FATHER_NAME("PAT_FATH_NAME", Patient::getFatherName, Patient::setFatherName),
+	NEXT_KIN("PAT_NEXT_KIN", Patient::getNextKin, Patient::setNextKin),
+	ADDRESS("PAT_ADDR", Patient::getAddress, Patient::setAddress),
+	CITY("PAT_CITY", Patient::getCity, Patient::setCity),
+	TELEPHONE("PAT_TELE", Patient::getTelephone, Patient::setTelephone),
+	TAX_CODE("PAT_TAXCODE", Patient::getTaxCode, Patient::setTaxCode),
 	// marital status and profession are keys of a list: with sex and birth year they can single a patient out
-	MARITAL_STATUS("PAT_MAR_STAT", Patient::getMaritalStatus, Patient::setMaritalStatus, PatientPersonalData.UNKNOWN_KEY),
-	PROFESSION("PAT_PROFESSION", Patient::getProfession, Patient::setProfession, PatientPersonalData.UNKNOWN_KEY);
-
-	/** Written over the personal data in free text when a patient is anonymized. */
-	public static final String ANONYMIZED_TEXT = "ANONYMIZED";
+	MARITAL_STATUS("PAT_MAR_STAT", Patient::getMaritalStatus, Patient::setMaritalStatus, PatientPii.UNKNOWN_KEY),
+	PROFESSION("PAT_PROFESSION", Patient::getProfession, Patient::setProfession, PatientPii.UNKNOWN_KEY);
 
 	private static final String UNKNOWN_KEY = "unknown";
 
@@ -53,7 +52,11 @@ public enum PatientPersonalData {
 	private final BiConsumer<Patient, String> setter;
 	private final String anonymizedValue;
 
-	PatientPersonalData(String column, Function<Patient, String> getter, BiConsumer<Patient, String> setter, String anonymizedValue) {
+	PatientPii(String column, Function<Patient, String> getter, BiConsumer<Patient, String> setter) {
+		this(column, getter, setter, ANONYMIZED_TEXT);
+	}
+
+	PatientPii(String column, Function<Patient, String> getter, BiConsumer<Patient, String> setter, String anonymizedValue) {
 		this.column = column;
 		this.getter = getter;
 		this.setter = setter;
@@ -64,15 +67,18 @@ public enum PatientPersonalData {
 		return column;
 	}
 
+	@Override
 	public String get(Patient patient) {
 		return getter.apply(patient);
 	}
 
+	@Override
 	public void set(Patient patient, String value) {
 		setter.accept(patient, value);
 	}
 
-	public void anonymize(Patient patient) {
-		setter.accept(patient, anonymizedValue);
+	@Override
+	public String anonymizedValue() {
+		return anonymizedValue;
 	}
 }

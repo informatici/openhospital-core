@@ -24,6 +24,7 @@ package org.isf.patient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.isf.utils.pii.PersonallyIdentifiableInformation.ANONYMIZED_TEXT;
 
 import java.io.File;
 import java.io.IOException;
@@ -851,11 +852,11 @@ class Tests extends OHCoreTestCase {
 		Patient anonymized = patientBrowserManager.anonymizePatient(code);
 
 		assertThat(anonymized.isAnonymized()).isTrue();
-		assertThat(anonymized.getFirstName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
-		assertThat(anonymized.getSecondName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
-		assertThat(anonymized.getTaxCode()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
-		assertThat(anonymized.getAddress()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
-		assertThat(anonymized.getNextKin()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymized.getFirstName()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getSecondName()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getTaxCode()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getAddress()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getNextKin()).isEqualTo(ANONYMIZED_TEXT);
 		assertThat(anonymized.getMaritalStatus()).isEqualTo("unknown");
 		assertThat(anonymized.getProfession()).isEqualTo("unknown");
 		// only the birth year is kept, the exact day/month is dropped
@@ -889,25 +890,32 @@ class Tests extends OHCoreTestCase {
 		Exam exam = examIoOperationRepository.saveAndFlush(testExam.setup(examType, 1, false));
 		Laboratory laboratory = labIoOperationRepository.saveAndFlush(testLaboratory.setup(exam, patient, false));
 		Laboratory otherPatientLaboratory = labIoOperationRepository.saveAndFlush(testLaboratory.setup(exam, otherPatient, false));
-		Sms pendingSms = smsIoOperationRepository.saveAndFlush(reminder(patient, null));
-		Sms sentSms = smsIoOperationRepository.saveAndFlush(reminder(patient, LocalDateTime.now()));
-		Sms otherPatientSms = smsIoOperationRepository.saveAndFlush(reminder(otherPatient, null));
+		int laboratoryLock = laboratory.getLock();
+		Sms pendingSms = smsIoOperationRepository.saveAndFlush(reminder(patient, "visit", null));
+		Sms sentSms = smsIoOperationRepository.saveAndFlush(reminder(patient, "visit", LocalDateTime.now()));
+		Sms pendingTherapySms = smsIoOperationRepository.saveAndFlush(reminder(patient, "therapy", null));
+		Sms sentTherapySms = smsIoOperationRepository.saveAndFlush(reminder(patient, "therapy", LocalDateTime.now()));
+		Sms otherPatientSms = smsIoOperationRepository.saveAndFlush(reminder(otherPatient, "visit", null));
 
 		patientBrowserManager.anonymizePatient(patient.getCode());
 		// the copies are updated in the database: read them again instead of the entities already loaded
 		entityManager.clear();
 
 		Bill anonymizedBill = accountingBillIoOperationRepository.findById(bill.getId()).orElseThrow();
-		assertThat(anonymizedBill.getPatName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(anonymizedBill.getPatName()).isEqualTo(ANONYMIZED_TEXT);
 		// a bill opened before the anonymization cannot be saved back with the real name
 		assertThat(anonymizedBill.getLock()).isEqualTo(billLock + 1);
-		assertThat(labIoOperationRepository.findById(laboratory.getCode()).orElseThrow().getPatName()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		Laboratory anonymizedLaboratory = labIoOperationRepository.findById(laboratory.getCode()).orElseThrow();
+		assertThat(anonymizedLaboratory.getPatName()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymizedLaboratory.getLock()).isEqualTo(laboratoryLock + 1);
 		// the copies of the other patient are left as they are
 		assertThat(accountingBillIoOperationRepository.findById(otherPatientBill.getId()).orElseThrow().getPatName()).isEqualTo("TestPatName");
 		assertThat(labIoOperationRepository.findById(otherPatientLaboratory.getCode()).orElseThrow().getPatName()).isEqualTo("TestPatientName");
 		// a reminder not sent yet would still reach the patient, a sent one only keeps no number
 		assertThat(smsIoOperationRepository.findById(pendingSms.getSmsId())).isEmpty();
-		assertThat(smsIoOperationRepository.findById(sentSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(smsIoOperationRepository.findById(sentSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(smsIoOperationRepository.findById(pendingTherapySms.getSmsId())).isEmpty();
+		assertThat(smsIoOperationRepository.findById(sentTherapySms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(ANONYMIZED_TEXT);
 		assertThat(smsIoOperationRepository.findById(otherPatientSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(SMS_NUMBER);
 	}
 
@@ -946,7 +954,7 @@ class Tests extends OHCoreTestCase {
 		assertThat(saved.getBloodType()).isEqualTo("0+");
 		assertThat(saved.getBirthDate()).isEqualTo(storedBirthDate);
 		assertThat(saved.getMaritalStatus()).isEqualTo("unknown");
-		assertThat(saved.getNextKin()).isEqualTo(PatientIoOperations.ANONYMIZED_TEXT);
+		assertThat(saved.getNextKin()).isEqualTo(ANONYMIZED_TEXT);
 	}
 
 	@Test
@@ -965,9 +973,9 @@ class Tests extends OHCoreTestCase {
 		assertThat(patientBrowserManager.getPatientById(otherCode)).isNotNull();
 	}
 
-	private static Sms reminder(Patient patient, LocalDateTime sent) {
+	private static Sms reminder(Patient patient, String module, LocalDateTime sent) {
 		String patientCode = String.valueOf(patient.getCode());
-		return new Sms(0, LocalDateTime.now(), LocalDateTime.now().plusDays(1), SMS_NUMBER, "Reminder", sent, "admin", "visit", patientCode);
+		return new Sms(0, LocalDateTime.now(), LocalDateTime.now().plusDays(1), SMS_NUMBER, "Reminder", sent, "admin", module, patientCode);
 	}
 
 	private Integer setupTestPatient(boolean usingSet) throws OHException {
