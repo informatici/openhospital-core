@@ -143,6 +143,26 @@ class TherapyManagerTest extends OHCoreTestCase {
 	}
 
 	@Test
+	void newTherapies_shouldNotScheduleSms_whenPatientIsAnonymized() throws Exception {
+		GeneralData.PATIENTPHOTOSTORAGE = "DB";
+		MedicalType medicalType = testMedicalType.setup(false);
+		Medical medical = testMedical.setup(medicalType, false);
+		Patient patient = testPatient.setup(false);
+		patient.setAnonymized(true);
+		medicalTypeIoOperationRepository.saveAndFlush(medicalType);
+		medicalsIoOperationRepository.saveAndFlush(medical);
+		patientIoOperationRepository.saveAndFlush(patient);
+		TherapyRow therapyRow = testTherapyRow.setup(patient, medical, true);
+		therapyRow.setStartDate(TimeTools.getNow());
+		therapyRow.setEndDate(TimeTools.getBeginningOfNextDay(therapyRow.getStartDate()));
+		therapyIoOperationRepository.saveAndFlush(therapyRow);
+		List<TherapyRow> therapyRows = new ArrayList<>(1);
+		therapyRows.add(therapyRow);
+		assertThat(therapyManager.newTherapies(therapyRows)).isTrue();
+		assertThat(smsOperations.getList()).isEmpty();
+	}
+
+	@Test
 	void newTherapies_shouldTruncateSmsText_whenNoteIsTooLong() throws Exception {
 		GeneralData.PATIENTPHOTOSTORAGE = "DB";
 		MedicalType medicalType = testMedicalType.setup(false);
