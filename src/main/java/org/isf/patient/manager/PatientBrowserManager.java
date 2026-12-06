@@ -42,6 +42,7 @@ import org.isf.dicom.model.FileDicom;
 import org.isf.generaldata.MessageBundle;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.model.PatientPii;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperations;
@@ -151,7 +152,7 @@ public class PatientBrowserManager {
 			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.patient.patientnotfound.msg")));
 		}
 		List<PatientNote> notes = new ArrayList<>();
-		PatientNote.addIfPresent(notes, "patient", patient.getCode(), null, patient.getNote());
+		PatientNote.addIfPresent(notes, Source.PATIENT, patient.getCode(), null, patient.getNote());
 		for (PatientNotesProvider provider : notesProviders) {
 			notes.addAll(provider.getNotes(patient));
 		}

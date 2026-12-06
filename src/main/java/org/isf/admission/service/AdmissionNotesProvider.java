@@ -27,6 +27,7 @@ import java.util.List;
 import org.isf.admission.model.Admission;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.service.PatientNotesProvider;
 import org.isf.utils.exception.OHServiceException;
 import org.springframework.stereotype.Component;
@@ -44,7 +45,7 @@ public class AdmissionNotesProvider implements PatientNotesProvider {
 	public List<PatientNote> getNotes(Patient patient) throws OHServiceException {
 		List<PatientNote> notes = new ArrayList<>();
 		for (Admission admission : admissionIoOperations.getAdmissions(patient)) {
-			PatientNote.addIfPresent(notes, "admission", admission.getId(), admission.getAdmDate(), admission.getNote());
+			PatientNote.addIfPresent(notes, Source.ADMISSION, admission.getId(), admission.getAdmDate(), admission.getNote());
 		}
 		return notes;
 	}

@@ -28,6 +28,7 @@ import java.util.List;
 import org.isf.anamnesis.model.PatientHistory;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.service.PatientNotesProvider;
 import org.isf.utils.exception.OHServiceException;
 import org.springframework.stereotype.Component;
@@ -47,7 +48,7 @@ public class PatientHistoryNotesProvider implements PatientNotesProvider {
 		PatientHistory history = patientHistoryIoOperations.getByPatientId(patient.getCode());
 		if (history != null) {
 			for (String note : Arrays.asList(history.getFamilyNote(), history.getPatClosedNote(), history.getPatOpenNote(), history.getPatNote())) {
-				PatientNote.addIfPresent(notes, "anamnesis", history.getId(), null, note);
+				PatientNote.addIfPresent(notes, Source.ANAMNESIS, history.getId(), null, note);
 			}
 		}
 		return notes;

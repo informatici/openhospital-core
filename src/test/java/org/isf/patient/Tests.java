@@ -61,6 +61,7 @@ import org.isf.opd.model.Opd;
 import org.isf.patient.manager.PatientBrowserManager;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.patient.service.PatientIoOperationRepository;
 import org.isf.patient.service.PatientIoOperations;
@@ -892,7 +893,7 @@ class Tests extends OHCoreTestCase {
 		List<PatientNote> notes = patientBrowserManager.getPatientNotes(patient.getCode());
 
 		assertThat(notes).extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
-				.containsExactly(tuple("patient", patient.getCode(), "Patient note"), tuple("laboratory", laboratory.getCode(), "Laboratory note"));
+				.containsExactly(tuple(Source.PATIENT, patient.getCode(), "Patient note"), tuple(Source.LABORATORY, laboratory.getCode(), "Laboratory note"));
 	}
 
 	@Test

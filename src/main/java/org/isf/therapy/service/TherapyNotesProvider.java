@@ -26,6 +26,7 @@ import java.util.List;
 
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.service.PatientNotesProvider;
 import org.isf.therapy.model.TherapyRow;
 import org.isf.utils.exception.OHServiceException;
@@ -44,7 +45,7 @@ public class TherapyNotesProvider implements PatientNotesProvider {
 	public List<PatientNote> getNotes(Patient patient) throws OHServiceException {
 		List<PatientNote> notes = new ArrayList<>();
 		for (TherapyRow therapy : therapyIoOperations.getTherapyRows(patient.getCode())) {
-			PatientNote.addIfPresent(notes, "therapy", therapy.getTherapyID(), therapy.getStartDate(), therapy.getNote());
+			PatientNote.addIfPresent(notes, Source.THERAPY, therapy.getTherapyID(), therapy.getStartDate(), therapy.getNote());
 		}
 		return notes;
 	}

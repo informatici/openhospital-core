@@ -28,15 +28,30 @@ import java.util.List;
  * A free-text note about a patient, in the patient record or in a record linked to it. Notes are not anonymized: the
  * user reviews them by hand.
  *
- * @param source the kind of record holding the note (patient, admission, opd, ...)
+ * @param source where the note is
  * @param recordId the id of that record
  * @param date the date of that record, {@code null} if it has none
  * @param text the note
  */
-public record PatientNote(String source, Integer recordId, LocalDateTime date, String text) {
+public record PatientNote(Source source, Integer recordId, LocalDateTime date, String text) {
+
+	/** Where a note is: the kind of record; the OPD prescription has its own value, to tell it apart from the OPD note. */
+	public enum Source {
+		PATIENT,
+		ADMISSION,
+		OPD,
+		OPD_PRESCRIPTION,
+		LABORATORY,
+		THERAPY,
+		VISIT,
+		EXAMINATION,
+		ANAMNESIS,
+		OPERATION,
+		ADMINISTRATIVE_ISSUE
+	}
 
 	/** Adds the note to the list unless it is empty. */
-	public static void addIfPresent(List<PatientNote> notes, String source, Integer recordId, LocalDateTime date, String text) {
+	public static void addIfPresent(List<PatientNote> notes, Source source, Integer recordId, LocalDateTime date, String text) {
 		if (text != null && !text.isBlank()) {
 			notes.add(new PatientNote(source, recordId, date, text));
 		}

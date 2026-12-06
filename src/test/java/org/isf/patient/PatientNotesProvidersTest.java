@@ -52,6 +52,7 @@ import org.isf.patadminissue.service.PatientAdminIssueIoOperations;
 import org.isf.patadminissue.service.PatientAdminIssueNotesProvider;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.therapy.model.TherapyRow;
 import org.isf.therapy.service.TherapyIoOperations;
 import org.isf.therapy.service.TherapyNotesProvider;
@@ -80,7 +81,7 @@ class PatientNotesProvidersTest {
 		List<Admission> admissions = List.of(admission(1, "Admission note"), admission(2, " "));
 		when(io.getAdmissions(patient)).thenReturn(admissions);
 
-		assertThat(new AdmissionNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote("admission", 1, DATE, "Admission note"));
+		assertThat(new AdmissionNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote(Source.ADMISSION, 1, DATE, "Admission note"));
 	}
 
 	@Test
@@ -89,8 +90,8 @@ class PatientNotesProvidersTest {
 		List<Opd> opds = List.of(opd(3, "Opd note", "Opd prescription"), opd(4, null, ""));
 		when(io.getOpdList(CODE)).thenReturn(opds);
 
-		assertThat(new OpdNotesProvider(io).getNotes(patient)).extracting(PatientNote::recordId, PatientNote::text)
-			.containsExactly(tuple(3, "Opd note"), tuple(3, "Opd prescription"));
+		assertThat(new OpdNotesProvider(io).getNotes(patient)).extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
+			.containsExactly(tuple(Source.OPD, 3, "Opd note"), tuple(Source.OPD_PRESCRIPTION, 3, "Opd prescription"));
 	}
 
 	@Test
@@ -102,7 +103,7 @@ class PatientNotesProvidersTest {
 		when(laboratory.getNote()).thenReturn("Lab note");
 		when(io.getLaboratory(patient)).thenReturn(List.of(laboratory, mock(Laboratory.class)));
 
-		assertThat(new LabNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote("laboratory", 6, DATE, "Lab note"));
+		assertThat(new LabNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote(Source.LABORATORY, 6, DATE, "Lab note"));
 	}
 
 	@Test
@@ -114,7 +115,7 @@ class PatientNotesProvidersTest {
 		when(therapy.getNote()).thenReturn("Therapy note");
 		when(io.getTherapyRows(CODE)).thenReturn(List.of(therapy, mock(TherapyRow.class)));
 
-		assertThat(new TherapyNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote("therapy", 7, DATE, "Therapy note"));
+		assertThat(new TherapyNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote(Source.THERAPY, 7, DATE, "Therapy note"));
 	}
 
 	@Test
@@ -126,7 +127,7 @@ class PatientNotesProvidersTest {
 		when(visit.getNote()).thenReturn("Visit note");
 		when(io.getVisits(CODE)).thenReturn(List.of(visit, mock(Visit.class)));
 
-		assertThat(new VisitNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote("visit", 8, DATE, "Visit note"));
+		assertThat(new VisitNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote(Source.VISIT, 8, DATE, "Visit note"));
 	}
 
 	@Test
@@ -138,7 +139,7 @@ class PatientNotesProvidersTest {
 		when(examination.getPex_note()).thenReturn("Examination note");
 		when(io.getByPatID(CODE)).thenReturn(List.of(examination, mock(PatientExamination.class)));
 
-		assertThat(new ExaminationNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote("examination", 9, DATE, "Examination note"));
+		assertThat(new ExaminationNotesProvider(io).getNotes(patient)).containsExactly(new PatientNote(Source.EXAMINATION, 9, DATE, "Examination note"));
 	}
 
 	@Test
@@ -151,8 +152,8 @@ class PatientNotesProvidersTest {
 		when(history.getPatNote()).thenReturn("Patient history note");
 		when(io.getByPatientId(CODE)).thenReturn(history);
 
-		assertThat(new PatientHistoryNotesProvider(io).getNotes(patient)).extracting(PatientNote::recordId, PatientNote::text)
-			.containsExactly(tuple(10, "Family note"), tuple(10, "Patient history note"));
+		assertThat(new PatientHistoryNotesProvider(io).getNotes(patient)).extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
+			.containsExactly(tuple(Source.ANAMNESIS, 10, "Family note"), tuple(Source.ANAMNESIS, 10, "Patient history note"));
 	}
 
 	@Test
@@ -174,8 +175,9 @@ class PatientNotesProvidersTest {
 		when(io.getOperationRowByAdmission(admission)).thenReturn(admissionOperations);
 		when(io.getOperationRowByOpd(opd)).thenReturn(opdOperations);
 
-		assertThat(new OperationRowNotesProvider(io, admissionIo, opdIo).getNotes(patient)).extracting(PatientNote::recordId, PatientNote::text)
-			.containsExactly(tuple(11, "Admission operation"), tuple(13, "Opd operation"));
+		assertThat(new OperationRowNotesProvider(io, admissionIo, opdIo).getNotes(patient))
+			.extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
+			.containsExactly(tuple(Source.OPERATION, 11, "Admission operation"), tuple(Source.OPERATION, 13, "Opd operation"));
 	}
 
 	@Test
@@ -188,7 +190,7 @@ class PatientNotesProvidersTest {
 		when(io.getIssues(CODE)).thenReturn(List.of(issue));
 
 		assertThat(new PatientAdminIssueNotesProvider(io).getNotes(patient))
-			.containsExactly(new PatientNote("administrativeissue", 14, DATE, "Identity document to verify"));
+			.containsExactly(new PatientNote(Source.ADMINISTRATIVE_ISSUE, 14, DATE, "Identity document to verify"));
 	}
 
 	private static Admission admission(int id, String note) {

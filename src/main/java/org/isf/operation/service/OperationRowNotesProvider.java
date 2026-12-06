@@ -31,6 +31,7 @@ import org.isf.opd.service.OpdIoOperations;
 import org.isf.operation.model.OperationRow;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.service.PatientNotesProvider;
 import org.isf.utils.exception.OHServiceException;
 import org.springframework.stereotype.Component;
@@ -60,7 +61,7 @@ public class OperationRowNotesProvider implements PatientNotesProvider {
 		}
 		List<PatientNote> notes = new ArrayList<>();
 		for (OperationRow operation : operations) {
-			PatientNote.addIfPresent(notes, "operation", operation.getId(), operation.getOpDate(), operation.getRemarks());
+			PatientNote.addIfPresent(notes, Source.OPERATION, operation.getId(), operation.getOpDate(), operation.getRemarks());
 		}
 		return notes;
 	}
