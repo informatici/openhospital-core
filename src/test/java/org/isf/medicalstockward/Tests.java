@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -23,6 +23,7 @@ package org.isf.medicalstockward;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.isf.utils.pii.PersonallyIdentifiableInformation.ANONYMIZED_TEXT;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -43,6 +44,7 @@ import org.isf.medicalstockward.manager.MovWardBrowserManager;
 import org.isf.medicalstockward.model.MedicalWard;
 import org.isf.medicalstockward.model.MedicalWardId;
 import org.isf.medicalstockward.model.MovementWard;
+import org.isf.medicalstockward.model.MovementWardLog;
 import org.isf.medicalstockward.service.MedicalStockWardIoOperationRepository;
 import org.isf.medicalstockward.service.MedicalStockWardIoOperations;
 import org.isf.medicalstockward.service.MovementWardIoOperationRepository;
@@ -55,6 +57,7 @@ import org.isf.medtype.model.MedicalType;
 import org.isf.medtype.service.MedicalTypeIoOperationRepository;
 import org.isf.patient.TestPatient;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientAnonymizedEvent;
 import org.isf.patient.model.PatientMergedEvent;
 import org.isf.patient.service.PatientIoOperationRepository;
 import org.isf.serviceprinting.print.MedicalWardForPrint;
@@ -489,6 +492,27 @@ class Tests extends OHCoreTestCase {
 		MovementWard result = movementWardIoOperationRepository.findById(id).orElse(null);
 		assertThat(result).isNotNull();
 		assertThat(result.getPatient().getCode()).isEqualTo(mergedPatient.getCode());
+	}
+
+	@Test
+	void testIoListenerShouldAnonymizeDescriptionWhenPatientAnonymizedEventArrive() throws Exception {
+		// given: a movement to a patient, its log, and a movement to another patient
+		int id = setupTestMovementWard(false);
+		MovementWard foundMovementWard = movementWardIoOperationRepository.findById(id).orElse(null);
+		assertThat(foundMovementWard).isNotNull();
+		MovementWardLog log = movementWardLogIoOperationRepository.saveAndFlush(new MovementWardLog(foundMovementWard, "deleted"));
+		MovementWard otherPatientMovement = testMovementWard.setup(foundMovementWard.getWard(), setupTestPatient(false), foundMovementWard.getMedical(),
+			null, null, foundMovementWard.getLot(), false);
+		int otherId = movementWardIoOperationRepository.saveAndFlush(otherPatientMovement).getCode();
+		String description = foundMovementWard.getDescription();
+
+		// when:
+		applicationEventPublisher.publishEvent(new PatientAnonymizedEvent(foundMovementWard.getPatient()));
+
+		// then:
+		assertThat(movementWardIoOperationRepository.findById(id).orElseThrow().getDescription()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(movementWardLogIoOperationRepository.findById(log.getCode()).orElseThrow().getDescription()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(movementWardIoOperationRepository.findById(otherId).orElseThrow().getDescription()).isEqualTo(description);
 	}
 
 	@Test
