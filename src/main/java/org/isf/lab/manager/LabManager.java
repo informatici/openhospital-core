@@ -284,14 +284,14 @@ public class LabManager {
 		validateLaboratory(laboratory);
 		Integer procedure = laboratory.getExam().getProcedure();
 		return switch (procedure) {
-		case 1, 3 -> ioOperations.updateLabFirstProcedure(laboratory);
-		case 2 -> {
-			if (labRow == null || labRow.isEmpty()) {
-				throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.labnew.someexamswithoutresultpleasecheck.msg")));
+			case 1, 3 -> ioOperations.updateLabFirstProcedure(laboratory);
+			case 2 -> {
+				if (labRow == null || labRow.isEmpty()) {
+					throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.labnew.someexamswithoutresultpleasecheck.msg")));
+				}
+				yield ioOperations.updateLabSecondProcedure(laboratory, labRow);
 			}
-			yield ioOperations.updateLabSecondProcedure(laboratory, labRow);
-		}
-		default -> throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.lab.unknownprocedure.msg")));
+			default -> throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.lab.unknownprocedure.msg")));
 		};
 	}
 
