@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -61,6 +61,7 @@ class ApiConfigProvider implements ConfigProvider {
 		} else {
 			LOGGER.debug("Configuration URL is: {}", baseUrl);
 			return Feign.builder()
+							.requestInterceptor(template -> template.header("User-Agent", "OpenHospital/" + version))
 							.decoder(new GsonDecoder())
 							.target(ParamsApi.class, baseUrl);
 		}

@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -45,7 +45,7 @@ public class TestMedicalStock {
 			setParameters(medical, medicalStock);
 		} else {
 			// Create medicalStock with all parameters
-			medicalStock = new MedicalStock();
+			medicalStock = new MedicalStock(medical, balanceDate, balance, nextMovDate, days);
 		}
 
 		return medicalStock;
