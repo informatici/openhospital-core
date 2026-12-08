@@ -105,13 +105,13 @@ class OperationRowTest extends OHCoreTestCase {
 	}
 
 	@Test
-	void setters_shouldSetFields_whenOperationIsCreatedWithConstructor() throws Exception {
+	void constructor_shouldSetFields() throws Exception {
 		int id = setupTestOperationRow(false);
 		checkOperationRowIntoDb(id);
 	}
 
 	@Test
-	void setters_shouldSetFields_whenOperationIsCreatedWithSetters() throws Exception {
+	void setters_shouldSetFields() throws Exception {
 		int id = setupTestOperationRow(true);
 		checkOperationRowIntoDb(id);
 	}
