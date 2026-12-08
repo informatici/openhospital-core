@@ -300,7 +300,7 @@ public class JasperReportsManager {
 			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthandyeararerequired.msg")));
 		}
 		if (month != null && (month < 1 || month > 12)) {
-			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthmustbebetween1and12.msg")));
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthmustbefrom1to12.msg")));
 		}
 		// a report without user parameters ignores the month and the year: the current ones are used when none is given
 		LocalDate today = LocalDate.now();
