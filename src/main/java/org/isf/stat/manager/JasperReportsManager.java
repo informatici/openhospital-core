@@ -48,6 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.PropertyResourceBundle;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -81,6 +82,7 @@ import org.springframework.stereotype.Component;
 import net.sf.jasperreports.engine.JRBand;
 import net.sf.jasperreports.engine.JRChild;
 import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JRExpression;
 import net.sf.jasperreports.engine.JRExpressionChunk;
 import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JRQuery;
@@ -109,6 +111,9 @@ public class JasperReportsManager {
 	private static final String REPORT_TITLE_PROPERTY = "jTitle";
 	// a report is launched by its file name: nothing that could reach another folder is accepted
 	private static final Pattern REPORT_FILE_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
+	private static final Set<String> LOGO_PARAMETERS = Set.of("PATHLOGO", "PATH_LOGO", "LOGO_PATH");
+	private static final String LOGO_REPORT_FILE = "logo_report.png";
+	private static final String LEGACY_LOGO_FILE = "logo.jpg";
 
 	private HospitalBrowsingManager hospitalManager;
 
@@ -191,6 +196,7 @@ public class JasperReportsManager {
 			JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
 			return Arrays.stream(jasperReport.getParameters())
 				.filter(parameter -> !parameter.isSystemDefined() && parameter.isForPrompting())
+				.filter(parameter -> !LOGO_PARAMETERS.contains(parameter.getName()))
 				.map(JRParameter::getName)
 				.toList();
 		} catch (JRException e) {
@@ -1255,10 +1261,60 @@ public class JasperReportsManager {
 		throws JRException, SQLException {
 		File jasperFile = new File(jasperFilename);
 		final JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
+		addLogoParameters(jasperReport, parameters);
 		Connection connection = dataSource.getConnection();
 		JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, parameters, connection);
 		connection.close();
 		return new JasperReportResultDto(jasperPrint, jasperFilename, filename);
+	}
+
+	private void addLogoParameters(JasperReport jasperReport, Map<String, Object> parameters) {
+		Path imagesDir = Path.of("rsc", "images").toAbsolutePath().normalize();
+		JRParameter[] reportParameters = jasperReport.getParameters();
+		if (reportParameters == null) {
+			return;
+		}
+		for (JRParameter parameter : reportParameters) {
+			String name = parameter.getName();
+			if (!LOGO_PARAMETERS.contains(name) || parameters.containsKey(name)) {
+				continue;
+			}
+			String value = resolveLogoValue(name, parameter.getDefaultValueExpression(), imagesDir);
+			if (value != null) {
+				parameters.put(name, value);
+			}
+		}
+	}
+
+	private String resolveLogoValue(String parameterName, JRExpression defaultValueExpression, Path imagesDir) {
+		String defaultText = defaultValueExpression == null ? "" : defaultValueExpression.getText();
+		String normalized = defaultText == null ? "" : defaultText.replace("\\", "/");
+		boolean isFileValue = "LOGO_PATH".equals(parameterName)
+			&& (normalized.contains(LOGO_REPORT_FILE) || normalized.contains(LEGACY_LOGO_FILE));
+
+		if (isFileValue) {
+			String logoFileName = normalized.contains(LEGACY_LOGO_FILE) ? LEGACY_LOGO_FILE : LOGO_REPORT_FILE;
+			Path logoFile = imagesDir.resolve(logoFileName);
+			if (!Files.exists(logoFile) && !logoFileName.equals(LOGO_REPORT_FILE)) {
+				Path fallback = imagesDir.resolve(LOGO_REPORT_FILE);
+				if (Files.exists(fallback) || !Files.exists(logoFile)) {
+					logoFile = fallback;
+				}
+			}
+			if (!Files.exists(logoFile)) {
+				LOGGER.warn("Logo file '{}' not found for parameter '{}'; using configured path.", logoFile.getFileName(), parameterName);
+			}
+			return logoFile.toString();
+		}
+
+		if (!Files.isDirectory(imagesDir)) {
+			LOGGER.warn("Logo directory '{}' not found for parameter '{}'; using configured path.", imagesDir, parameterName);
+		}
+		String directory = imagesDir.toString();
+		if (!directory.endsWith(File.separator)) {
+			directory += File.separator;
+		}
+		return directory;
 	}
 
 	private String compileJasperFilename(String folderName, String jasperFileName) {
