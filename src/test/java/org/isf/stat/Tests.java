@@ -80,6 +80,7 @@ class Tests extends OHCoreTestCase {
 
 	private static final String RPT_STAT = "rpt_stat";
 	private static final String RPT_EXTRA = "rpt_extra";
+	private static final String RPT_BASE = "rpt_base";
 
 	private static TestJasperReportResultDto testJasperReportResultDto;
 
@@ -127,17 +128,27 @@ class Tests extends OHCoreTestCase {
 
 	@Test
 	void testGetExamsListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path baseFolder = Path.of(RPT_BASE);
+		assumeFalse(Files.exists(baseFolder));
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			Files.createDirectories(baseFolder);
+			Files.writeString(baseFolder.resolve("examslist.properties"), "jTitle=Exams list\n");
+
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -146,22 +157,32 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/examslist.pdf", "rpt_base\\PDF\\examslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/examslist.jasper", "rpt_base\\examslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_RESOURCE_BUNDLE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(baseFolder);
 		}
 	}
 
 	@Test
 	void testGetDiseasesListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -170,22 +191,30 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/diseaseslist.pdf", "rpt_base\\PDF\\diseaseslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/diseaseslist.jasper", "rpt_base\\diseaseslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
 	@Test
 	void testGetOperationsListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -194,6 +223,9 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/operationslist.pdf", "rpt_base\\PDF\\operationslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/operationslist.jasper", "rpt_base\\operationslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
@@ -448,9 +480,11 @@ class Tests extends OHCoreTestCase {
 
 	@Test
 	void testGenerateJasperReportInjectsDirectoryLogoParameter() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
@@ -466,6 +500,7 @@ class Tests extends OHCoreTestCase {
 			when(logoParameter.getDefaultValueExpression()).thenReturn(defaultExpression);
 
 			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { logoParameter });
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
 			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
@@ -479,6 +514,8 @@ class Tests extends OHCoreTestCase {
 			String injected = String.valueOf(captor.getValue().get("PATH_LOGO"));
 			assertThat(injected).contains("rsc");
 			assertThat(injected).endsWith(File.separator);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
@@ -600,9 +637,11 @@ class Tests extends OHCoreTestCase {
 
 	@Test
 	void testGenerateJasperReportInjectsFileLogoParameter() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
@@ -618,6 +657,7 @@ class Tests extends OHCoreTestCase {
 			when(logoParameter.getDefaultValueExpression()).thenReturn(defaultExpression);
 
 			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { logoParameter });
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
 			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
@@ -631,6 +671,8 @@ class Tests extends OHCoreTestCase {
 			String injected = String.valueOf(captor.getValue().get("LOGO_PATH"));
 			assertThat(injected).contains("rsc");
 			assertThat(injected).endsWith("logo_report.png");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 

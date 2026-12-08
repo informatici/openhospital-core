@@ -310,12 +310,13 @@ public class JasperReportsManager {
 	public JasperReportResultDto getExamsListPdf() throws OHServiceException {
 
 		try {
-			final Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "examslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
@@ -330,11 +331,12 @@ public class JasperReportsManager {
 	public JasperReportResultDto getDiseasesListPdf() throws OHServiceException {
 
 		try {
-			Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "diseaseslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
@@ -349,11 +351,12 @@ public class JasperReportsManager {
 	public JasperReportResultDto getOperationsListPdf() throws OHServiceException {
 
 		try {
-			Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "operationslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
