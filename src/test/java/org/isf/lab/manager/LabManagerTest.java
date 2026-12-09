@@ -1004,7 +1004,7 @@ class LabManagerTest extends OHCoreTestCase {
 
 	@ParameterizedTest(name = "Test with LABEXTENDED={0}")
 	@MethodSource("labExtended")
-	void updateLaboratory_shouldSaveNewNote_whenExamProcedureIsThree(boolean labExtended) throws Exception {
+	void updateLaboratory_shouldSaveNewNoteAndResult_whenExamProcedureIsThree(boolean labExtended) throws Exception {
 		GeneralData.LABEXTENDED = labExtended;
 		ExamType examType = testExamType.setup(false);
 		Exam exam = testExam.setup(examType, 3, false);
@@ -1028,7 +1028,7 @@ class LabManagerTest extends OHCoreTestCase {
 
 	@ParameterizedTest(name = "Test with LABEXTENDED={0}")
 	@MethodSource("labExtended")
-	void testMgrUpdateLaboratoryFromProcedure2To3(boolean labExtended) throws Exception {
+	void updateLaboratory_shouldSaveResultAndRemoveRows_whenExamProcedureChangesFromTwoToThree(boolean labExtended) throws Exception {
 		GeneralData.LABEXTENDED = labExtended;
 		ExamType examType = testExamType.setup(false);
 		Exam multipleResultExam = testExam.setup(examType, 2, false);
