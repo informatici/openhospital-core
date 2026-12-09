@@ -1,0 +1,59 @@
+/*
+ * Open Hospital (www.open-hospital.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ *
+ * Open Hospital is a free and open source software for healthcare data management.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * https://www.gnu.org/licenses/gpl-3.0-standalone.html
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.isf.patient.model;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * A free-text note about a patient, in the patient record or in a record linked to it. Notes are not anonymized: the
+ * user reviews them by hand.
+ *
+ * @param source where the note is
+ * @param recordId the id of that record
+ * @param date the date of that record, {@code null} if it has none
+ * @param text the note
+ */
+public record PatientNote(Source source, Integer recordId, LocalDateTime date, String text) {
+
+	/** Where a note is: the kind of record; the OPD prescription has its own value, to tell it apart from the OPD note. */
+	public enum Source {
+		PATIENT,
+		ADMISSION,
+		OPD,
+		OPD_PRESCRIPTION,
+		LABORATORY,
+		THERAPY,
+		VISIT,
+		EXAMINATION,
+		ANAMNESIS,
+		OPERATION,
+		ADMINISTRATIVE_ISSUE
+	}
+
+	/** Adds the note to the list unless it is empty. */
+	public static void addIfPresent(List<PatientNote> notes, Source source, Integer recordId, LocalDateTime date, String text) {
+		if (text != null && !text.isBlank()) {
+			notes.add(new PatientNote(source, recordId, date, text));
+		}
+	}
+}

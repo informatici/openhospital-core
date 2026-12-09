@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -144,6 +144,9 @@ public class Patient extends SoftDeletableAuditable<String> {
 	@NotNull
 	@Column(name="PAT_DELETED", columnDefinition = "char(1) default 'N'")
 	private char deleted = 'N';
+
+	@Column(name="PAT_ANONYMIZED", columnDefinition = "tinyint(1) default 0")
+	private boolean anonymized;
 
 	/**
 	 * field for "ui"
@@ -497,6 +500,14 @@ public class Patient extends SoftDeletableAuditable<String> {
     public void setDeleted(char deleted) {
         this.deleted = deleted;
     }
+
+	public boolean isAnonymized() {
+		return anonymized;
+	}
+
+	public void setAnonymized(boolean anonymized) {
+		this.anonymized = anonymized;
+	}
 
 	public PatientProfilePhoto getPatientProfilePhoto() {
 		return patientProfilePhoto;

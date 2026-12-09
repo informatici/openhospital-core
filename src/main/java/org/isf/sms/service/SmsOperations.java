@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -25,8 +25,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.isf.sms.model.Sms;
+import org.isf.sms.model.SmsPii;
 import org.isf.utils.db.TranslateOHServiceException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.pii.PersonallyIdentifiableInformation;
 import org.isf.utils.time.TimeTools;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -132,6 +134,19 @@ public class SmsOperations {
 	 */
 	public void deleteByModuleModuleID(String module, String moduleID) throws OHServiceException {
 		repository.deleteByModuleAndModuleIDAndSmsDateSentIsNull(module, moduleID);
+	}
+
+	/**
+	 * Anonymizes the {@link Sms}s of a module: the ones not sent yet are deleted, the sent ones lose the patient data.
+	 * @param module - the module name which generated the {@link Sms}s
+	 * @param moduleID - the module ID within its generated {@link Sms}s
+	 * @throws OHServiceException
+	 */
+	public void anonymizeByModuleModuleID(String module, String moduleID) throws OHServiceException {
+		repository.deleteByModuleAndModuleIDAndSmsDateSentIsNull(module, moduleID);
+		for (Sms sms : repository.findByModuleAndModuleID(module, moduleID)) {
+			PersonallyIdentifiableInformation.anonymizeAll(SmsPii.class, sms);
+		}
 	}
 
 	/**
