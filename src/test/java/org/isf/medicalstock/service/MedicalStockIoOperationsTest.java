@@ -614,7 +614,7 @@ class MedicalStockIoOperationsTest extends OHCoreTestCase {
 		Method method = medicalStockIoOperation.getClass().getDeclaredMethod("updateMedicalStockTable", Medical.class, LocalDate.class, int.class);
 		method.setAccessible(true);
 		LocalDate newDate = LocalDate.now();
-		int days = TimeTools.getDaysBetweenDates(movement.getDate().toLocalDate(), newDate, true);
+		int days = TimeTools.getDaysBetweenDates(movement.getDate().toLocalDate(), newDate);
 		assertThat((MedicalStock) method.invoke(medicalStockIoOperation, medical, newDate, quantity)).extracting("balance").isEqualTo(quantity * 2);
 		List<MedicalStock> medicalStockList = medicalStockIoOperationRepository.findByMedicalCodeOrderByBalanceDateDesc(medical.getCode());
 		assertThat(medicalStockList.size()).isEqualTo(2);

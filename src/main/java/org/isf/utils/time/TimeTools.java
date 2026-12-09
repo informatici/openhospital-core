@@ -112,13 +112,24 @@ public class TimeTools {
 	 *
 	 * @param from
 	 * @param to
-	 * @param ignoreTime - if {@code True} only dates will be compared
 	 * @return the number of days, negative if from is after to
 	 */
-	public static int getDaysBetweenDates(LocalDate from, LocalDate to, boolean ignoreTime) {
-		// LocalDate does not have time notion
-		// TODO remove or change signature of this legacy function
+	public static int getDaysBetweenDates(LocalDate from, LocalDate to) {
 		return (int) ChronoUnit.DAYS.between(from, to);
+	}
+
+	/**
+	 * Returns the difference in days between two dates
+	 *
+	 * @param from
+	 * @param to
+	 * @param ignoreTime ignored because {@link LocalDate} has no time component
+	 * @return the number of days, negative if from is after to
+	 * @deprecated Use {@link #getDaysBetweenDates(LocalDate, LocalDate)}; to be removed after OP-1585
+	 */
+	@Deprecated
+	public static int getDaysBetweenDates(LocalDate from, LocalDate to, boolean ignoreTime) {
+		return getDaysBetweenDates(from, to);
 	}
 
 	/**
