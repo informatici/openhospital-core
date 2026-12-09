@@ -26,13 +26,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 
 import org.isf.OHCoreTestCase;
+import org.isf.medicalinventory.TestMedicalInventory;
+import org.isf.medicalinventory.TestMedicalInventoryRow;
 import org.isf.medicalinventory.model.MedicalInventory;
 import org.isf.medicalinventory.model.MedicalInventoryRow;
 import org.isf.medicals.TestMedical;
 import org.isf.medicals.model.Medical;
 import org.isf.medicals.service.MedicalsIoOperationRepository;
-import org.isf.medicalsinventory.TestMedicalInventory;
-import org.isf.medicalsinventory.TestMedicalInventoryRow;
 import org.isf.medicalstock.TestLot;
 import org.isf.medicalstock.model.Lot;
 import org.isf.medicalstock.service.LotIoOperationRepository;

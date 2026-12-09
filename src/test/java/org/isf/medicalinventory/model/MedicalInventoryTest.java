@@ -26,9 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.LocalDateTime;
 
 import org.isf.OHCoreTestCase;
+import org.isf.medicalinventory.TestMedicalInventory;
 import org.isf.medicalinventory.service.MedicalInventoryIoOperation;
 import org.isf.medicalinventory.service.MedicalInventoryIoOperationRepository;
-import org.isf.medicalsinventory.TestMedicalInventory;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.time.TimeTools;

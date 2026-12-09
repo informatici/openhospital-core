@@ -26,10 +26,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 
 import org.isf.OHCoreTestCase;
+import org.isf.medicalinventory.TestMedicalInventory;
 import org.isf.medicalinventory.model.InventoryStatus;
 import org.isf.medicalinventory.model.InventoryType;
 import org.isf.medicalinventory.model.MedicalInventory;
-import org.isf.medicalsinventory.TestMedicalInventory;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.ward.TestWard;
