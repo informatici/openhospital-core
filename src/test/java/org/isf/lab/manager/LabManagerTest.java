@@ -1017,8 +1017,49 @@ class LabManagerTest extends OHCoreTestCase {
 		Laboratory foundLaboratory = labIoOperationRepository.findById(laboratory.getCode()).orElse(null);
 		assertThat(foundLaboratory).isNotNull();
 		foundLaboratory.setNote("Update");
+		foundLaboratory.setResult("Updated free-text result");
 		Laboratory updatedLaboratory = labManager.updateLaboratory(foundLaboratory, null);
 		assertThat(updatedLaboratory.getNote()).isEqualTo("Update");
+		entityManager.flush();
+		entityManager.clear();
+		Laboratory persistedLaboratory = labIoOperationRepository.findById(laboratory.getCode()).orElseThrow();
+		assertThat(persistedLaboratory.getResult()).isEqualTo("Updated free-text result");
+	}
+
+	@ParameterizedTest(name = "Test with LABEXTENDED={0}")
+	@MethodSource("labExtended")
+	void testMgrUpdateLaboratoryFromProcedure2To3(boolean labExtended) throws Exception {
+		GeneralData.LABEXTENDED = labExtended;
+		ExamType examType = testExamType.setup(false);
+		Exam multipleResultExam = testExam.setup(examType, 2, false);
+		Exam freeTextExam = testExam.setup(examType, 3, false);
+		freeTextExam.setCode("FT");
+		Patient patient = testPatient.setup(false);
+		examTypeIoOperationRepository.saveAndFlush(examType);
+		examIoOperationRepository.saveAndFlush(multipleResultExam);
+		examIoOperationRepository.saveAndFlush(freeTextExam);
+		patientIoOperationRepository.saveAndFlush(patient);
+		Laboratory laboratory = testLaboratory.setup(multipleResultExam, patient, false);
+		List<LaboratoryRow> rows = List.of(
+				new LaboratoryRow(laboratory, "First result"),
+				new LaboratoryRow(laboratory, "Second result"));
+		laboratory = labManager.newLaboratory2(laboratory, rows);
+		Integer code = laboratory.getCode();
+		entityManager.flush();
+		entityManager.clear();
+		assertThat(labRowIoOperationRepository.findByLaboratory_Code(code)).hasSize(2);
+
+		Laboratory foundLaboratory = labIoOperationRepository.findById(code).orElseThrow();
+		foundLaboratory.setExam(examIoOperationRepository.findById(freeTextExam.getCode()).orElseThrow());
+		foundLaboratory.setResult("Free-text result");
+		labManager.updateLaboratory(foundLaboratory, null);
+		entityManager.flush();
+		entityManager.clear();
+
+		Laboratory persistedLaboratory = labIoOperationRepository.findById(code).orElseThrow();
+		assertThat(persistedLaboratory.getExam().getProcedure()).isEqualTo(3);
+		assertThat(persistedLaboratory.getResult()).isEqualTo("Free-text result");
+		assertThat(labRowIoOperationRepository.findByLaboratory_Code(code)).isEmpty();
 	}
 
 	@ParameterizedTest(name = "Test with LABEXTENDED={0}")
