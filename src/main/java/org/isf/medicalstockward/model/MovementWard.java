@@ -55,6 +55,14 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "MMVN_LAST_MODIFIED_DATE"))
 public class MovementWard extends Auditable<String> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this ward movement belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the ward movement never detaches it.
+	 */
+	@Column(name = "MMVN_ENC_ID", insertable = false, updatable = false)
+	private Integer encounterId;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "MMVN_ID")
@@ -340,4 +348,9 @@ public class MovementWard extends Auditable<String> {
 		}
 		return this.hashCode;
 	}
+
+	public Integer getEncounterId() {
+		return encounterId;
+	}
+
 }

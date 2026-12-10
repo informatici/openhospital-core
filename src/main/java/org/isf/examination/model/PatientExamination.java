@@ -58,6 +58,14 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "PEX_LAST_MODIFIED_DATE"))
 public class PatientExamination extends Auditable<String> implements Comparable<PatientExamination> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this examination belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the examination never detaches it.
+	 */
+	@Column(name = "PEX_ENC_ID", insertable = false, updatable = false)
+	private Integer encounterId;
+
 	private static final long serialVersionUID = 1L;
 	public static final int PEX_NOTE_LENGTH = 2000;
 	
@@ -505,4 +513,9 @@ public class PatientExamination extends Auditable<String> implements Comparable<
 	  
 	    return this.hashCode;
 	}
+
+	public Integer getEncounterId() {
+		return encounterId;
+	}
+
 }
