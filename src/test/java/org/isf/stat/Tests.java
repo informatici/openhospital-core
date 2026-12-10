@@ -22,6 +22,7 @@
 package org.isf.stat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -36,9 +37,12 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import javax.sql.DataSource;
@@ -48,18 +52,23 @@ import org.isf.generaldata.GeneralData;
 import org.isf.hospital.manager.HospitalBrowsingManager;
 import org.isf.hospital.model.Hospital;
 import org.isf.stat.dto.JasperReportResultDto;
+import org.isf.stat.dto.ReportInputValuesDto;
 import org.isf.stat.dto.ReportLauncherDto;
 import org.isf.stat.manager.JasperReportsManager;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.ward.manager.WardBrowserManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.mockito.stubbing.Answer;
 
+import net.sf.jasperreports.engine.JRBand;
+import net.sf.jasperreports.engine.JRExpression;
 import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
@@ -71,6 +80,7 @@ class Tests extends OHCoreTestCase {
 
 	private static final String RPT_STAT = "rpt_stat";
 	private static final String RPT_EXTRA = "rpt_extra";
+	private static final String RPT_BASE = "rpt_base";
 
 	private static TestJasperReportResultDto testJasperReportResultDto;
 
@@ -118,17 +128,27 @@ class Tests extends OHCoreTestCase {
 
 	@Test
 	void testGetExamsListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path baseFolder = Path.of(RPT_BASE);
+		assumeFalse(Files.exists(baseFolder));
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			Files.createDirectories(baseFolder);
+			Files.writeString(baseFolder.resolve("examslist.properties"), "jTitle=Exams list\n");
+
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -137,22 +157,32 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/examslist.pdf", "rpt_base\\PDF\\examslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/examslist.jasper", "rpt_base\\examslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_RESOURCE_BUNDLE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(baseFolder);
 		}
 	}
 
 	@Test
 	void testGetDiseasesListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -161,22 +191,30 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/diseaseslist.pdf", "rpt_base\\PDF\\diseaseslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/diseaseslist.jasper", "rpt_base\\diseaseslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
 	@Test
 	void testGetOperationsListPdf() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
 		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
 						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
 						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
 
 			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
 			when(hospital.getDescription()).thenReturn("Description");
 
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 			when(dataSource.getConnection()).thenReturn(connection);
-			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(HashMap.class), any(Connection.class)))
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
 							.thenReturn(jasperPrint);
 			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
 							.thenAnswer((Answer<Void>) invocation -> null);
@@ -185,6 +223,9 @@ class Tests extends OHCoreTestCase {
 			assertThat(jasperReportResultDto).isNotNull();
 			assertThat(jasperReportResultDto.getFilename()).containsAnyOf("rpt_base/PDF/operationslist.pdf", "rpt_base\\PDF\\operationslist.pdf");
 			assertThat(jasperReportResultDto.getJasperFile()).containsAnyOf("rpt_base/operationslist.jasper", "rpt_base\\operationslist.jasper");
+			assertThat(captor.getValue()).containsKey(JRParameter.REPORT_LOCALE);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
@@ -220,8 +261,12 @@ class Tests extends OHCoreTestCase {
 			when(yearParameter.isSystemDefined()).thenReturn(false);
 			when(yearParameter.isForPrompting()).thenReturn(true);
 			when(yearParameter.getName()).thenReturn("year");
+			JRParameter logoParameter = mock(JRParameter.class);
+			when(logoParameter.isSystemDefined()).thenReturn(false);
+			when(logoParameter.isForPrompting()).thenReturn(true);
+			when(logoParameter.getName()).thenReturn("PATHLOGO");
 
-			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { systemParameter, monthParameter, yearParameter });
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { systemParameter, monthParameter, yearParameter, logoParameter });
 			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
 
 			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
@@ -368,6 +413,266 @@ class Tests extends OHCoreTestCase {
 			GeneralData.LANGUAGE = previousLanguage;
 			deleteRecursively(statFolder);
 			deleteRecursively(extraFolder);
+		}
+	}
+
+	@Test
+	void testGetReport() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		Path extraFolder = Path.of(RPT_EXTRA);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class)) {
+			GeneralData.LANGUAGE = "en";
+			createReport(extraFolder, "Custom_Report", "Custom report");
+			Files.createDirectories(statFolder);
+			Files.createFile(statFolder.resolve("NoTitle.jasper"));
+			mockReportParameters(mockedJRLoader, "month", "year");
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			ReportLauncherDto report = jasperReportsManager.getReport(RPT_EXTRA, "Custom_Report");
+			assertThat(report).isNotNull();
+			assertThat(report.getTitle()).isEqualTo("Custom report");
+			assertThat(report.getUserInputParameters()).containsExactly("month", "year");
+
+			// only a titled report at the root of rpt_stat or rpt_extra can be launched
+			assertThat(jasperReportsManager.getReport(RPT_STAT, "Custom_Report")).isNull();
+			assertThat(jasperReportsManager.getReport(RPT_STAT, "NoTitle")).isNull();
+			assertThat(jasperReportsManager.getReport("rpt_base", "Custom_Report")).isNull();
+			assertThat(jasperReportsManager.getReport(RPT_EXTRA, "../rpt_extra/Custom_Report")).isNull();
+			assertThat(jasperReportsManager.getReport(RPT_EXTRA, null)).isNull();
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+			deleteRecursively(extraFolder);
+		}
+	}
+
+	@Test
+	void testGetReportPdfWithPeriod() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		Path extraFolder = Path.of(RPT_EXTRA);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			createReport(extraFolder, "Period_Report", "Period report");
+			mockReportParameters(mockedJRLoader, "fromdate", "todate");
+			mockReportGeneration(mockedJasperFillManager, mockedJasperExportManager);
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+			ReportLauncherDto report = launchRequest(RPT_EXTRA, "Period_Report",
+							new ReportInputValuesDto(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null, null));
+
+			JasperReportResultDto result = jasperReportsManager.getReportPdf(report);
+
+			assertThat(result).isNotNull();
+			assertThat(result.getFilename()).containsAnyOf("rpt_extra/PDF/Period_Report.pdf", "rpt_extra\\PDF\\Period_Report.pdf");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+			deleteRecursively(extraFolder);
+		}
+	}
+
+	@Test
+	void testGenerateJasperReportInjectsDirectoryLogoParameter() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
+			when(hospital.getDescription()).thenReturn("Description");
+			when(dataSource.getConnection()).thenReturn(connection);
+
+			JRExpression defaultExpression = mock(JRExpression.class);
+			when(defaultExpression.getText()).thenReturn("\"./rsc/images/\"");
+			JRParameter logoParameter = mock(JRParameter.class);
+			when(logoParameter.isSystemDefined()).thenReturn(false);
+			when(logoParameter.isForPrompting()).thenReturn(false);
+			when(logoParameter.getName()).thenReturn("PATH_LOGO");
+			when(logoParameter.getDefaultValueExpression()).thenReturn(defaultExpression);
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { logoParameter });
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
+				.thenReturn(jasperPrint);
+			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
+				.thenAnswer((Answer<Void>) invocation -> null);
+
+			jasperReportsManager.getExamsListPdf();
+
+			assertThat(captor.getValue()).containsKey("PATH_LOGO");
+			String injected = String.valueOf(captor.getValue().get("PATH_LOGO"));
+			assertThat(injected).contains("rsc");
+			assertThat(injected).endsWith(File.separator);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+		}
+	}
+
+	@Test
+	void testGetReportPdfWithMonthYear() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		Path extraFolder = Path.of(RPT_EXTRA);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			createReport(statFolder, "Monthly_Report", "Monthly report");
+			mockReportParameters(mockedJRLoader, "year", "month");
+			mockReportGeneration(mockedJasperFillManager, mockedJasperExportManager);
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+			ReportLauncherDto report = launchRequest(RPT_STAT, "Monthly_Report", new ReportInputValuesDto(null, null, 10, 2026));
+
+			JasperReportResultDto result = jasperReportsManager.getReportPdf(report);
+
+			assertThat(result).isNotNull();
+			assertThat(result.getFilename()).containsAnyOf("rpt_stat/PDF/Monthly_Report_2026_10.pdf", "rpt_stat\\PDF\\Monthly_Report_2026_10.pdf");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+			deleteRecursively(extraFolder);
+		}
+	}
+
+	@Test
+	void testGetReportPdfWithInvalidValues() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		Path extraFolder = Path.of(RPT_EXTRA);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class)) {
+			GeneralData.LANGUAGE = "en";
+			createReport(extraFolder, "Period_Report", "Period report");
+			createReport(statFolder, "Monthly_Report", "Monthly report");
+			JRParameter[] periodParameters = { promptParameter("fromdate"), promptParameter("todate") };
+			JRParameter[] monthlyParameters = { promptParameter("month"), promptParameter("year") };
+			JasperReport periodReport = mock(JasperReport.class);
+			when(periodReport.getParameters()).thenReturn(periodParameters);
+			JasperReport monthlyReport = mock(JasperReport.class);
+			when(monthlyReport.getParameters()).thenReturn(monthlyParameters);
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class)))
+							.thenAnswer(invocation -> invocation.<File>getArgument(0).getName().startsWith("Period") ? periodReport : monthlyReport);
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			// missing period, then a period ending before it starts
+			assertThatThrownBy(() -> jasperReportsManager.getReportPdf(launchRequest(RPT_EXTRA, "Period_Report", null)))
+							.isInstanceOf(OHDataValidationException.class);
+			assertThatThrownBy(() -> jasperReportsManager.getReportPdf(launchRequest(RPT_EXTRA, "Period_Report",
+							new ReportInputValuesDto(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1), null, null))))
+							.isInstanceOf(OHDataValidationException.class);
+			// missing year, then a month out of range
+			assertThatThrownBy(() -> jasperReportsManager.getReportPdf(launchRequest(RPT_STAT, "Monthly_Report",
+							new ReportInputValuesDto(null, null, 10, null))))
+							.isInstanceOf(OHDataValidationException.class);
+			assertThatThrownBy(() -> jasperReportsManager.getReportPdf(launchRequest(RPT_STAT, "Monthly_Report",
+							new ReportInputValuesDto(null, null, 13, 2026))))
+							.isInstanceOf(OHDataValidationException.class);
+			// a report that cannot be launched, also for Excel
+			assertThatThrownBy(() -> jasperReportsManager.getReportPdf(launchRequest("rpt_base", "Monthly_Report",
+							new ReportInputValuesDto(null, null, 10, 2026))))
+							.isInstanceOf(OHDataValidationException.class);
+			assertThatThrownBy(() -> jasperReportsManager.getReportExcel(launchRequest(RPT_STAT, "Unknown_Report",
+							new ReportInputValuesDto(null, null, 10, 2026)), "report.xlsx"))
+							.isInstanceOf(OHDataValidationException.class);
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+			deleteRecursively(extraFolder);
+		}
+	}
+
+	private static void createReport(Path folder, String fileName, String title) throws IOException {
+		Files.createDirectories(folder);
+		Files.createFile(folder.resolve(fileName + ".jasper"));
+		Files.writeString(folder.resolve(fileName + ".properties"), "jTitle=" + title + '\n');
+	}
+
+	private static JRParameter promptParameter(String name) {
+		JRParameter parameter = mock(JRParameter.class);
+		when(parameter.isSystemDefined()).thenReturn(false);
+		when(parameter.isForPrompting()).thenReturn(true);
+		when(parameter.getName()).thenReturn(name);
+		return parameter;
+	}
+
+	private void mockReportParameters(MockedStatic<JRLoader> mockedJRLoader, String... names) {
+		JRParameter[] parameters = Arrays.stream(names).map(Tests::promptParameter).toArray(JRParameter[]::new);
+		when(jasperReport.getParameters()).thenReturn(parameters);
+		when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
+		mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+	}
+
+	private void mockReportGeneration(MockedStatic<JasperFillManager> mockedJasperFillManager, MockedStatic<JasperExportManager> mockedJasperExportManager)
+					throws Exception {
+		when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
+		when(hospital.getDescription()).thenReturn("Description");
+		when(dataSource.getConnection()).thenReturn(connection);
+		mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), any(Map.class), any(Connection.class)))
+						.thenReturn(jasperPrint);
+		mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
+						.thenAnswer((Answer<Void>) invocation -> null);
+	}
+
+	private static ReportLauncherDto launchRequest(String folder, String fileName, ReportInputValuesDto inputValues) {
+		ReportLauncherDto report = new ReportLauncherDto();
+		report.setFolder(folder);
+		report.setFileName(fileName);
+		report.setInputValues(inputValues);
+		return report;
+	}
+
+	@Test
+	void testGenerateJasperReportInjectsFileLogoParameter() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
+			when(hospital.getDescription()).thenReturn("Description");
+			when(dataSource.getConnection()).thenReturn(connection);
+
+			JRExpression defaultExpression = mock(JRExpression.class);
+			when(defaultExpression.getText()).thenReturn("\"./rsc/images/logo.jpg\"");
+			JRParameter logoParameter = mock(JRParameter.class);
+			when(logoParameter.isSystemDefined()).thenReturn(false);
+			when(logoParameter.isForPrompting()).thenReturn(false);
+			when(logoParameter.getName()).thenReturn("LOGO_PATH");
+			when(logoParameter.getDefaultValueExpression()).thenReturn(defaultExpression);
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] { logoParameter });
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
+				.thenReturn(jasperPrint);
+			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
+				.thenAnswer((Answer<Void>) invocation -> null);
+
+			jasperReportsManager.getExamsListPdf();
+
+			assertThat(captor.getValue()).containsKey("LOGO_PATH");
+			String injected = String.valueOf(captor.getValue().get("LOGO_PATH"));
+			assertThat(injected).contains("rsc");
+			assertThat(injected).endsWith("logo_report.png");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
 		}
 	}
 
