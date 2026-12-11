@@ -57,6 +57,14 @@ import com.drew.lang.annotations.Nullable;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "OPD_LAST_MODIFIED_DATE"))
 public class Opd extends Auditable<String> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this OPD belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the OPD never detaches it.
+	 */
+	@Column(name = "OPD_ENC_ID", unique = true, insertable = false, updatable = false)
+	private Integer encounterId;
+
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	@Column(name="OPD_ID") 
@@ -386,4 +394,9 @@ public class Opd extends Auditable<String> {
 
 		return (code == opd.getCode());
 	}
+
+	public Integer getEncounterId() {
+		return encounterId;
+	}
+
 }

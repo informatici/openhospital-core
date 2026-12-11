@@ -53,6 +53,14 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "LAB_LAST_MODIFIED_DATE"))
 public class Laboratory extends Auditable<String> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this laboratory test belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the laboratory test never detaches it.
+	 */
+	@Column(name = "LAB_ENC_ID", insertable = false, updatable = false)
+	private Integer encounterId;
+
 	@Id
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	@Column(name="LAB_ID")
@@ -254,6 +262,10 @@ public class Laboratory extends Auditable<String> {
 				+ result + ", lock=" + lock + ", note=" + note + ", patient=" + patient + ", patName=" + patName
 				+ ", InOutPatient=" + inOutPatient + ", age=" + age + ", sex=" + sex + ", hashCode=" + hashCode
 				+ "}\n---------------------------------------------";
+	}
+
+	public Integer getEncounterId() {
+		return encounterId;
 	}
 
 }

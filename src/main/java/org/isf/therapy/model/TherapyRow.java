@@ -52,6 +52,14 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "THR_LAST_MODIFIED_DATE"))
 public class TherapyRow extends Auditable<String> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this therapy belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the therapy never detaches it.
+	 */
+	@Column(name = "THR_ENC_ID", insertable = false, updatable = false)
+	private Integer encounterId;
+
 	@Id 
 	@GeneratedValue(strategy=GenerationType.IDENTITY)
 	@Column(name="THR_ID")	
@@ -303,4 +311,9 @@ public class TherapyRow extends Auditable<String> {
 	  
 	    return this.hashCode;
 	}
+
+	public Integer getEncounterId() {
+		return encounterId;
+	}
+
 }
