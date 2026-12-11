@@ -76,7 +76,7 @@ class EncounterTest {
 		encounter.setCloseReason(EncounterCloseReason.MANUAL);
 		encounter.setClosedBy("admin");
 		encounter.setCancelReason("opened in error");
-		encounter.setVersion(3);
+		encounter.setLock(3);
 
 		// then:
 		assertThat(encounter.getId()).isEqualTo(7);
@@ -84,7 +84,7 @@ class EncounterTest {
 		assertThat(encounter.getCloseReason()).isEqualTo(EncounterCloseReason.MANUAL);
 		assertThat(encounter.getClosedBy()).isEqualTo("admin");
 		assertThat(encounter.getCancelReason()).isEqualTo("opened in error");
-		assertThat(encounter.getVersion()).isEqualTo(3);
+		assertThat(encounter.getLock()).isEqualTo(3);
 	}
 
 	@Test

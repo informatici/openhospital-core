@@ -109,8 +109,8 @@ public class Encounter extends Auditable<String> {
 	private LocalDateTime lastActivity;
 
 	@Version
-	@Column(name = "ENC_VERSION", nullable = false)
-	private int version;
+	@Column(name = "ENC_LOCK", nullable = false)
+	private int lock;
 
 	public Encounter() {
 		super();
@@ -210,12 +210,12 @@ public class Encounter extends Auditable<String> {
 		this.lastActivity = lastActivity;
 	}
 
-	public int getVersion() {
-		return version;
+	public int getLock() {
+		return lock;
 	}
 
-	public void setVersion(int version) {
-		this.version = version;
+	public void setLock(int lock) {
+		this.lock = lock;
 	}
 
 	/**
