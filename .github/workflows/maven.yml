@@ -27,5 +27,6 @@ jobs:
         distribution: 'zulu'
         java-version: ${{ matrix.java }}
         java-package: jdk
+        problem-matcher: true
     - name: Build with Maven
       run: mvn -B package --file pom.xml
