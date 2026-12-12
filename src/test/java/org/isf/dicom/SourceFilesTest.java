@@ -129,6 +129,17 @@ class SourceFilesTest extends OHCoreTestCase {
 	}
 
 	@Test
+	void checkOrientation_shouldReturnExifOrientation_whenJpgHasOrientationTag() throws Exception {
+		// orientation.jpg carries EXIF orientation 3 (rotated by 180 degrees)
+		assertThat(SourceFiles.checkOrientation(getFile("orientation.jpg"))).isEqualTo(3);
+	}
+
+	@Test
+	void checkOrientation_shouldReturnOne_whenJpgHasNoOrientationTag() throws Exception {
+		assertThat(SourceFiles.checkOrientation(getFile("image.0007.jpg"))).isEqualTo(1);
+	}
+
+	@Test
 	void preLoadDicom_shouldReadFileNameFrameCountAndDates() throws Exception {
 		File file = getFile("case3c_002.dcm");
 		DicomInputStream dicomInputStream = new DicomInputStream(file);
