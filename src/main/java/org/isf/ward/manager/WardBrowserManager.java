@@ -117,7 +117,7 @@ public class WardBrowserManager {
 	 */
 	public Map<String, Ward> getWardMap() throws OHServiceException {
 		Map<String, Ward> wardMap = new HashMap<>();
-		List<Ward> wards = getWards(); // presumo che questo metodo già esista
+		List<Ward> wards = getWards();
 		for (Ward ward : wards) {
 			wardMap.put(ward.getCode(), ward);
 		}
