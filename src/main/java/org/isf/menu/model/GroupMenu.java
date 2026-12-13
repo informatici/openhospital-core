@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.menu.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -102,10 +104,18 @@ public class GroupMenu extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof GroupMenu && (getCode().equals(((GroupMenu) anObject).getCode())
-						&& getUserGroup().equalsIgnoreCase(((GroupMenu) anObject).getUserGroup())
-						&& getMenuItem().equals(((GroupMenu) anObject).getMenuItem())
-						&& getActive() == ((GroupMenu) anObject).getActive());
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof GroupMenu other)) {
+            return false;
+        }
+        boolean groupEqual = (getUserGroup() == null && other.getUserGroup() == null)
+                || (getUserGroup() != null && getUserGroup().equalsIgnoreCase(other.getUserGroup()));
+        return Objects.equals(getCode(), other.getCode())
+                && groupEqual
+                && Objects.equals(getMenuItem(), other.getMenuItem())
+                && getActive() == other.getActive();
+    }
 
 }

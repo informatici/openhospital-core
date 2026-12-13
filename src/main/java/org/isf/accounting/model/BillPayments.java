@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -131,7 +131,19 @@ public class BillPayments extends Auditable<String> implements Comparable<BillPa
 	
 	@Override
 	public int compareTo(BillPayments anObject) {
-		return this.date.compareTo(anObject.getDate());
+		if (anObject == null) {
+            return 1;
+        }
+        if (this.date == null && anObject.getDate() == null) {
+            return 0;
+        }
+        if (this.date == null) {
+            return -1;
+        }
+        if (anObject.getDate() == null) {
+            return 1;
+        }
+        return this.date.compareTo(anObject.getDate());
 	}
 
 	@Override

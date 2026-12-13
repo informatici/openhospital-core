@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.menu.model;
+
+import java.util.Objects;
 
 import java.time.LocalDateTime;
 
@@ -194,9 +196,18 @@ public class User extends SoftDeletableAuditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof User && (getUserName().equalsIgnoreCase(((User) anObject).getUserName())
-			&& getDesc().equalsIgnoreCase(((User) anObject).getDesc()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof User other)) {
+            return false;
+        }
+        boolean userEqual = (getUserName() == null && other.getUserName() == null)
+                || (getUserName() != null && getUserName().equalsIgnoreCase(other.getUserName()));
+        boolean descEqual = (getDesc() == null && other.getDesc() == null)
+                || (getDesc() != null && getDesc().equalsIgnoreCase(other.getDesc()));
+        return userEqual && descEqual;
+    }
 
 	@Override
 	public int hashCode() {
@@ -204,7 +215,7 @@ public class User extends SoftDeletableAuditable<String> {
 			final int m = 23;
 			int c = 133;
 
-			c = m * c + userName.hashCode();
+			c = m * c + Objects.hashCode(userName);
 
 			this.hashCode = c;
 		}

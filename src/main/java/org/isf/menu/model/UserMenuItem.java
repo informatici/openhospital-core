@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.menu.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.ColumnResult;
@@ -179,18 +181,25 @@ public class UserMenuItem {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof UserMenuItem
-				&& (getCode().equals(((UserMenuItem) anObject).getCode())
-				&& getButtonLabel().equalsIgnoreCase(((UserMenuItem) anObject).getButtonLabel())
-				&& getAltLabel().equals(((UserMenuItem) anObject).getAltLabel())
-				&& getTooltip().equals(((UserMenuItem) anObject).getTooltip())
-				&& getShortcut() == ((UserMenuItem) anObject).getShortcut()
-				&& getMySubmenu().equals(((UserMenuItem) anObject).getMySubmenu())
-				&& getMyClass().equals(((UserMenuItem) anObject).getMyClass())
-				&& isASubMenu() == ((UserMenuItem) anObject).isASubMenu()
-				&& getPosition() == ((UserMenuItem) anObject).getPosition()
-				&& (isActive() == ((UserMenuItem) anObject).isActive()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof UserMenuItem other)) {
+            return false;
+        }
+        boolean labelEqual = (getButtonLabel() == null && other.getButtonLabel() == null)
+                || (getButtonLabel() != null && getButtonLabel().equalsIgnoreCase(other.getButtonLabel()));
+        return Objects.equals(getCode(), other.getCode())
+                && labelEqual
+                && Objects.equals(getAltLabel(), other.getAltLabel())
+                && Objects.equals(getTooltip(), other.getTooltip())
+                && getShortcut() == other.getShortcut()
+                && Objects.equals(getMySubmenu(), other.getMySubmenu())
+                && Objects.equals(getMyClass(), other.getMyClass())
+                && isASubMenu() == other.isASubMenu()
+                && getPosition() == other.getPosition()
+                && isActive() == other.isActive();
+    }
 
 	@Override
 	public String toString() {
@@ -203,7 +212,7 @@ public class UserMenuItem {
 			final int m = 23;
 			int c = 133;
 
-			c = m * c + code.hashCode();
+			c = m * c + Objects.hashCode(code);
 
 			this.hashCode = c;
 		}

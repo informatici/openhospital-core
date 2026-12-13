@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -465,7 +465,16 @@ public class PatientExamination extends Auditable<String> implements Comparable<
 
 	@Override
 	public int compareTo(PatientExamination o) {
-		return this.pex_date.compareTo(o.getPex_date());
+        if (this.pex_date == null && o.getPex_date() == null) {
+            return 0;
+        }
+        if (this.pex_date == null) {
+            return -1;
+        }
+        if (o.getPex_date() == null) {
+            return 1;
+        }
+        return this.pex_date.compareTo(o.getPex_date());
 	}
 	
 	public double getBMI() {

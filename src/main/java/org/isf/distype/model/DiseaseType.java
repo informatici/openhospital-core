@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.distype.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -93,7 +95,7 @@ public class DiseaseType extends Auditable<String> {
 			return false;
 		}
 
-		return this.getCode().equals(diseaseType.getCode());
+		return Objects.equals(this.getCode(), diseaseType.getCode());
 	}
 
     @Override
@@ -108,7 +110,7 @@ public class DiseaseType extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 	        
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 	        
 	        this.hashCode = c;
 	    }

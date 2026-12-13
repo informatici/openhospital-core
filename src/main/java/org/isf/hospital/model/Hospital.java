@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.hospital.model;
+
+import java.util.Objects;
 
 import java.sql.Time;
 
@@ -271,19 +273,29 @@ public class Hospital extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof Hospital && (getCode().equals(((Hospital) anObject).getCode())
-				&& getDescription().equalsIgnoreCase(((Hospital) anObject).getDescription())
-				&& getTelephone().equalsIgnoreCase(((Hospital) anObject).getTelephone())
-				&& getFax().equalsIgnoreCase(((Hospital) anObject).getFax())
-				&& getAddress().equalsIgnoreCase(((Hospital) anObject).getAddress())
-				&& getCity().equalsIgnoreCase(((Hospital) anObject).getCity())
-				&& getEmail().equalsIgnoreCase(((Hospital) anObject).getEmail())
-				&& getCurrencyCod().equalsIgnoreCase(((Hospital) anObject).getCurrencyCod())
-				&& getVisitStartTime().equals(((Hospital)anObject).getVisitStartTime())
-				&& getVisitEndTime().equals(((Hospital)anObject).getVisitEndTime())
-				&& getVisitIncrement() == ((Hospital)anObject).getVisitIncrement()
-				&& getVisitDuration() == ((Hospital)anObject).getVisitDuration());
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof Hospital other)) {
+            return false;
+        }
+        return Objects.equals(getCode(), other.getCode())
+                && equalsIgnoreCaseSafe(getDescription(), other.getDescription())
+                && equalsIgnoreCaseSafe(getTelephone(), other.getTelephone())
+                && equalsIgnoreCaseSafe(getFax(), other.getFax())
+                && equalsIgnoreCaseSafe(getAddress(), other.getAddress())
+                && equalsIgnoreCaseSafe(getCity(), other.getCity())
+                && equalsIgnoreCaseSafe(getEmail(), other.getEmail())
+                && equalsIgnoreCaseSafe(getCurrencyCod(), other.getCurrencyCod())
+                && Objects.equals(getVisitStartTime(), other.getVisitStartTime())
+                && Objects.equals(getVisitEndTime(), other.getVisitEndTime())
+                && getVisitIncrement() == other.getVisitIncrement()
+                && getVisitDuration() == other.getVisitDuration();
+    }
+
+    private static boolean equalsIgnoreCaseSafe(String a, String b) {
+        return (a == null && b == null) || (a != null && a.equalsIgnoreCase(b));
+    }
 
 	@Override
 	public String toString() {
@@ -296,7 +308,7 @@ public class Hospital extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 
 	        this.hashCode = c;
 	    }

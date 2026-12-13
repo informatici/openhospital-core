@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.exa.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -139,9 +141,18 @@ public class Exam extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof Exam && (getCode().equals(((Exam) anObject).getCode())
-				&& getDescription().equalsIgnoreCase(((Exam) anObject).getDescription()) && getExamtype().equals(((Exam) anObject).getExamtype()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof Exam other)) {
+            return false;
+        }
+        boolean descEqual = (getDescription() == null && other.getDescription() == null)
+                || (getDescription() != null && getDescription().equalsIgnoreCase(other.getDescription()));
+        return Objects.equals(getCode(), other.getCode())
+                && descEqual
+                && Objects.equals(getExamtype(), other.getExamtype());
+    }
 
 	@Override
 	public String toString() {
@@ -153,7 +164,7 @@ public class Exam extends Auditable<String> {
 	    if (this.hashCode == 0) {
 	        final int m = 23;
 	        int c = 133;
-	        c = m * c + code.hashCode();   
+	        c = m * c + Objects.hashCode(code);   
 	        this.hashCode = c;
 	    }	  
 	    return this.hashCode;

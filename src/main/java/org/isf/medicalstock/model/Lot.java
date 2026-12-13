@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.medicalstock.model;
+
+import java.util.Objects;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -271,7 +273,7 @@ public class Lot extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 	        
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 	        
 	        this.hashCode = c;
 	    }

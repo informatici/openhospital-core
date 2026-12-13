@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.vactype.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -83,10 +85,16 @@ public class VaccineType extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof VaccineType
-				&& (getCode().equals(((VaccineType) anObject).getCode())
-				&& getDescription().equalsIgnoreCase(((VaccineType) anObject).getDescription()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof VaccineType other)) {
+            return false;
+        }
+        boolean descEqual = (getDescription() == null && other.getDescription() == null)
+                || (getDescription() != null && getDescription().equalsIgnoreCase(other.getDescription()));
+        return Objects.equals(getCode(), other.getCode()) && descEqual;
+    }
 
 	public String print() {
 		return "vaccineType code=." + getCode() + ". description=." + getDescription() + '.';
@@ -103,7 +111,7 @@ public class VaccineType extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 	        
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 	        
 	        this.hashCode = c;
 	    }

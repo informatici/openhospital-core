@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -148,7 +148,7 @@ public class PatientVaccine extends Auditable<String> {
 	}
 
 	public int getPatAge() {
-		return patient.getAge();
+		return patient != null ? patient.getAge() : 0;
 	}
 
 	public char getPatSex() {

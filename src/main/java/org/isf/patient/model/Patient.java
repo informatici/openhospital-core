@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.patient.model;
+
+import java.util.Objects;
 
 import java.time.LocalDate;
 import java.time.Period;
@@ -567,7 +569,7 @@ public class Patient extends SoftDeletableAuditable<String> {
 			return false;
 		}
 
-		return (this.getCode().equals(patient.getCode()));
+		return Objects.equals(this.getCode(), patient.getCode());
 	}
 
 	@Override

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2023 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.therapy.model;
+
+import java.util.Objects;
 
 import java.time.LocalDateTime;
 
@@ -157,6 +159,6 @@ public class Therapy {
 	
 	@Override
 	public String toString() {
-		return qty + this.units + " of " + medical.toString() + " - " + this.freqInDay + " per day";
+		return qty + this.units + " of " + Objects.toString(medical, "") + " - " + this.freqInDay + " per day";
 	}
 }

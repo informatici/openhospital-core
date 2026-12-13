@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.medtype.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -95,9 +97,18 @@ public class MedicalType extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof MedicalType && (getCode().equalsIgnoreCase(((MedicalType) anObject).getCode())
-				&& getDescription().equalsIgnoreCase(((MedicalType) anObject).getDescription()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof MedicalType other)) {
+            return false;
+        }
+        boolean codeEqual = (getCode() == null && other.getCode() == null)
+                || (getCode() != null && getCode().equalsIgnoreCase(other.getCode()));
+        boolean descEqual = (getDescription() == null && other.getDescription() == null)
+                || (getDescription() != null && getDescription().equalsIgnoreCase(other.getDescription()));
+        return codeEqual && descEqual;
+    }
 
 	@Override
 	public String toString() {
@@ -110,7 +121,7 @@ public class MedicalType extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 	        
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 	        
 	        this.hashCode = c;
 	    }

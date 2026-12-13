@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.ward.model;
+
+import java.util.Objects;
 
 import java.util.Comparator;
 
@@ -283,17 +285,26 @@ public class Ward extends Auditable<String> {
 
 	@Override
 	public boolean equals(Object anObject) {
-		return anObject instanceof Ward
-						&& (getCode().equals(((Ward) anObject).getCode()))
-						&& getDescription().equalsIgnoreCase(((Ward) anObject).getDescription())
-						&& getTelephone().equalsIgnoreCase(((Ward) anObject).getTelephone())
-						&& (getFax().equalsIgnoreCase(((Ward) anObject).getFax()))
-						&& (getEmail().equalsIgnoreCase(((Ward) anObject).getEmail()))
-						&& (getBeds().equals(((Ward) anObject).getBeds()))
-						&& (getNurs().equals(((Ward) anObject).getNurs()))
-						&& (getDocs().equals(((Ward) anObject).getDocs()))
-						&& (getVisitDuration() == ((Ward) anObject).getVisitDuration());
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof Ward other)) {
+            return false;
+        }
+        return Objects.equals(getCode(), other.getCode())
+                && equalsIgnoreCaseSafe(getDescription(), other.getDescription())
+                && equalsIgnoreCaseSafe(getTelephone(), other.getTelephone())
+                && equalsIgnoreCaseSafe(getFax(), other.getFax())
+                && equalsIgnoreCaseSafe(getEmail(), other.getEmail())
+                && Objects.equals(getBeds(), other.getBeds())
+                && Objects.equals(getNurs(), other.getNurs())
+                && Objects.equals(getDocs(), other.getDocs())
+                && getVisitDuration() == other.getVisitDuration();
+    }
+
+    private static boolean equalsIgnoreCaseSafe(String a, String b) {
+        return (a == null && b == null) || (a != null && a.equalsIgnoreCase(b));
+    }
 
 	@Override
 	public String toString() {
@@ -313,7 +324,7 @@ public class Ward extends Auditable<String> {
 			final int m = 23;
 			int c = 133;
 
-			c = m * c + code.hashCode();
+			c = m * c + Objects.hashCode(code);
 
 			this.hashCode = c;
 		}

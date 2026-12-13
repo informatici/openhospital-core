@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.anamnesis.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -286,8 +288,27 @@ public class PatientHistory extends Auditable<String> implements Comparable<Pati
 
 	@Override
 	public int compareTo(PatientHistory obj) {
-		return this.id - obj.getId();
-	}
+        if (obj == null) {
+            return 1;
+        }
+        return Integer.compare(this.id, obj.getId());
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof PatientHistory other)) {
+            return false;
+        }
+        return this.id == other.getId();
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(this.id);
+    }
 
 	public int getPatientId() {
 		return patientId;

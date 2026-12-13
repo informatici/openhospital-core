@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.disctype.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -99,7 +101,7 @@ public class DischargeType extends Auditable<String> {
 			return false;
 		}
 
-		return (this.getCode().equals(dischargeType.getCode()));
+		return Objects.equals(this.getCode(), dischargeType.getCode());
 	}
     
 	@Override
@@ -108,7 +110,7 @@ public class DischargeType extends Auditable<String> {
 	        final int m = 23;
 	        int c = 133;
 	        
-	        c = m * c + code.hashCode();
+	        c = m * c + Objects.hashCode(code);
 	        
 	        this.hashCode = c;
 	    }

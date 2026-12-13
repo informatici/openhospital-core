@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -20,6 +20,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 package org.isf.medicals.model;
+
+import java.util.Objects;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
@@ -242,22 +244,24 @@ public class Medical extends Auditable<String> implements Comparable<Medical>, C
 
 	@Override
 	public boolean equals(Object anObject) {
-		if (!(anObject instanceof Medical)) {
-			return false;
-		}
-		if (getProdCode() == null || ((Medical) anObject).getProdCode() == null) {
-			return false;
-		}
-		if (getProdCode() != null && ((Medical) anObject).getProdCode() != null && !getProdCode().equals(((Medical) anObject).getProdCode())) {
-			return false;
-		}
-		return (getCode().equals(((Medical) anObject).getCode())
-						&& getDescription().equalsIgnoreCase(((Medical) anObject).getDescription())
-						&& getType().equals(((Medical) anObject).getType())
-						&& getInitialqty() == (((Medical) anObject).getInitialqty())
-						&& getInqty() == (((Medical) anObject).getInqty())
-						&& getOutqty() == (((Medical) anObject).getOutqty()));
-	}
+        if (this == anObject) {
+            return true;
+        }
+        if (!(anObject instanceof Medical other)) {
+            return false;
+        }
+        if (!Objects.equals(getProdCode(), other.getProdCode())) {
+            return false;
+        }
+        boolean descEqual = (getDescription() == null && other.getDescription() == null)
+                || (getDescription() != null && getDescription().equalsIgnoreCase(other.getDescription()));
+        return Objects.equals(getCode(), other.getCode())
+                && descEqual
+                && Objects.equals(getType(), other.getType())
+                && getInitialqty() == other.getInitialqty()
+                && getInqty() == other.getInqty()
+                && getOutqty() == other.getOutqty();
+    }
 
 	@Override
 	public String toString() {
@@ -275,7 +279,7 @@ public class Medical extends Auditable<String> implements Comparable<Medical>, C
 			final int m = 23;
 			int c = 133;
 
-			c = m * c + code.hashCode();
+			c = m * c + Objects.hashCode(code);
 
 			this.hashCode = c;
 		}

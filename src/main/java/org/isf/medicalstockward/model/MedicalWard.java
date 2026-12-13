@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Open Hospital (www.open-hospital.org)
  * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
@@ -133,13 +133,24 @@ public class MedicalWard extends Auditable<String> implements Comparable<Object>
 
 	@Override
 	public int compareTo(Object anObject) {
-		Medical medical = id.getMedical();
-		if (anObject instanceof MedicalWard) {
-			return (medical.getDescription().toUpperCase().compareTo(
-				((MedicalWard) anObject).getMedical().getDescription().toUpperCase()));
-		}
-		return 0;
-	}
+        if (anObject instanceof MedicalWard other) {
+            Medical medical = id != null ? id.getMedical() : null;
+            Medical otherMedical = other.getMedical();
+            String desc1 = medical != null ? medical.getDescription() : null;
+            String desc2 = otherMedical != null ? otherMedical.getDescription() : null;
+            if (desc1 == null && desc2 == null) {
+                return 0;
+            }
+            if (desc1 == null) {
+                return -1;
+            }
+            if (desc2 == null) {
+                return 1;
+            }
+            return desc1.toUpperCase().compareTo(desc2.toUpperCase());
+        }
+        return 0;
+    }
 
 	public Ward getWard() {
 		return this.id.getWard();
