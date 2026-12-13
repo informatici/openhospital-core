@@ -52,6 +52,7 @@ import org.isf.patadminissue.service.PatientAdminIssueIoOperations;
 import org.isf.patadminissue.service.PatientAdminIssueNotesProvider;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Field;
 import org.isf.patient.model.PatientNote.Source;
 import org.isf.therapy.model.TherapyRow;
 import org.isf.therapy.service.TherapyIoOperations;
@@ -143,17 +144,33 @@ class PatientNotesProvidersTest {
 	}
 
 	@Test
-	void anamnesisNotes_shouldListTheNonEmptyNotes() throws Exception {
+	void anamnesisNotes_shouldListTheNonEmptyNotesWithTheirField() throws Exception {
 		PatientHistoryIoOperations io = mock(PatientHistoryIoOperations.class);
-		PatientHistory history = mock(PatientHistory.class);
-		when(history.getId()).thenReturn(10);
-		when(history.getFamilyNote()).thenReturn("Family note");
-		when(history.getPatOpenNote()).thenReturn(" ");
-		when(history.getPatNote()).thenReturn("Patient history note");
+		PatientHistory history = new PatientHistory();
+		history.setId(10);
+		history.setFamilyNote("Family note");
+		history.setPatClosedNote("Closed note");
+		history.setPatOpenNote(" ");
+		history.setPatSurgery("Surgery");
+		history.setPatAllergy("Allergy");
+		history.setPatTherapy("Therapy");
+		history.setPatMedicine("Medicine");
+		history.setPatNote("Patient history note");
+		history.setPhyNutritionAbnormal("Nutrition");
+		history.setPhyBowelAbnormal("Bowel");
+		history.setPhyDiuresisAbnormal("Diuresis");
+		history.setPhyPeriodAbnormal("Period");
+		history.setPhyHrtAbnormal("Hrt");
 		when(io.getByPatientId(CODE)).thenReturn(history);
 
-		assertThat(new PatientHistoryNotesProvider(io).getNotes(patient)).extracting(PatientNote::source, PatientNote::recordId, PatientNote::text)
-			.containsExactly(tuple(Source.ANAMNESIS, 10, "Family note"), tuple(Source.ANAMNESIS, 10, "Patient history note"));
+		assertThat(new PatientHistoryNotesProvider(io).getNotes(patient))
+			.extracting(PatientNote::source, PatientNote::recordId, PatientNote::field, PatientNote::text)
+			.containsExactly(tuple(Source.ANAMNESIS, 10, Field.FAMILY_NOTE, "Family note"), tuple(Source.ANAMNESIS, 10, Field.PAT_CLOSED_NOTE, "Closed note"),
+				tuple(Source.ANAMNESIS, 10, Field.PAT_SURGERY, "Surgery"), tuple(Source.ANAMNESIS, 10, Field.PAT_ALLERGY, "Allergy"),
+				tuple(Source.ANAMNESIS, 10, Field.PAT_THERAPY, "Therapy"), tuple(Source.ANAMNESIS, 10, Field.PAT_MEDICINE, "Medicine"),
+				tuple(Source.ANAMNESIS, 10, Field.PAT_NOTE, "Patient history note"), tuple(Source.ANAMNESIS, 10, Field.PHY_NUTRITION_ABNORMAL, "Nutrition"),
+				tuple(Source.ANAMNESIS, 10, Field.PHY_BOWEL_ABNORMAL, "Bowel"), tuple(Source.ANAMNESIS, 10, Field.PHY_DIURESIS_ABNORMAL, "Diuresis"),
+				tuple(Source.ANAMNESIS, 10, Field.PHY_PERIOD_ABNORMAL, "Period"), tuple(Source.ANAMNESIS, 10, Field.PHY_HRT_ABNORMAL, "Hrt"));
 	}
 
 	@Test

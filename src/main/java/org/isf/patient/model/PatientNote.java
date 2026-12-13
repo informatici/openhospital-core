@@ -32,8 +32,14 @@ import java.util.List;
  * @param recordId the id of that record
  * @param date the date of that record, {@code null} if it has none
  * @param text the note
+ * @param field the field of the anamnesis that holds the note, {@code null} for the other sources
  */
-public record PatientNote(Source source, Integer recordId, LocalDateTime date, String text) {
+public record PatientNote(Source source, Integer recordId, LocalDateTime date, String text, Field field) {
+
+	/** A note of a record with a single note field. */
+	public PatientNote(Source source, Integer recordId, LocalDateTime date, String text) {
+		this(source, recordId, date, text, null);
+	}
 
 	/** Where a note is: the kind of record; the OPD prescription has its own value, to tell it apart from the OPD note. */
 	public enum Source {
@@ -50,10 +56,32 @@ public record PatientNote(Source source, Integer recordId, LocalDateTime date, S
 		ADMINISTRATIVE_ISSUE
 	}
 
+	/** The free-text field of the anamnesis that holds a note. */
+	public enum Field {
+		FAMILY_NOTE,
+		PAT_CLOSED_NOTE,
+		PAT_OPEN_NOTE,
+		PAT_SURGERY,
+		PAT_ALLERGY,
+		PAT_THERAPY,
+		PAT_MEDICINE,
+		PAT_NOTE,
+		PHY_NUTRITION_ABNORMAL,
+		PHY_BOWEL_ABNORMAL,
+		PHY_DIURESIS_ABNORMAL,
+		PHY_PERIOD_ABNORMAL,
+		PHY_HRT_ABNORMAL
+	}
+
 	/** Adds the note to the list unless it is empty. */
 	public static void addIfPresent(List<PatientNote> notes, Source source, Integer recordId, LocalDateTime date, String text) {
+		addIfPresent(notes, source, recordId, date, text, null);
+	}
+
+	/** Adds the note, held in the given field of the record, to the list unless it is empty. */
+	public static void addIfPresent(List<PatientNote> notes, Source source, Integer recordId, LocalDateTime date, String text, Field field) {
 		if (text != null && !text.isBlank()) {
-			notes.add(new PatientNote(source, recordId, date, text));
+			notes.add(new PatientNote(source, recordId, date, text, field));
 		}
 	}
 }

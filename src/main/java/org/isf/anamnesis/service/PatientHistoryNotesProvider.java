@@ -22,12 +22,15 @@
 package org.isf.anamnesis.service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 import org.isf.anamnesis.model.PatientHistory;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
+import org.isf.patient.model.PatientNote.Field;
 import org.isf.patient.model.PatientNote.Source;
 import org.isf.patient.service.PatientNotesProvider;
 import org.isf.utils.exception.OHServiceException;
@@ -35,6 +38,24 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PatientHistoryNotesProvider implements PatientNotesProvider {
+
+	private static final Map<Field, Function<PatientHistory, String>> FIELDS = new EnumMap<>(Field.class);
+
+	static {
+		FIELDS.put(Field.FAMILY_NOTE, PatientHistory::getFamilyNote);
+		FIELDS.put(Field.PAT_CLOSED_NOTE, PatientHistory::getPatClosedNote);
+		FIELDS.put(Field.PAT_OPEN_NOTE, PatientHistory::getPatOpenNote);
+		FIELDS.put(Field.PAT_SURGERY, PatientHistory::getPatSurgery);
+		FIELDS.put(Field.PAT_ALLERGY, PatientHistory::getPatAllergy);
+		FIELDS.put(Field.PAT_THERAPY, PatientHistory::getPatTherapy);
+		FIELDS.put(Field.PAT_MEDICINE, PatientHistory::getPatMedicine);
+		FIELDS.put(Field.PAT_NOTE, PatientHistory::getPatNote);
+		FIELDS.put(Field.PHY_NUTRITION_ABNORMAL, PatientHistory::getPhyNutritionAbnormal);
+		FIELDS.put(Field.PHY_BOWEL_ABNORMAL, PatientHistory::getPhyBowelAbnormal);
+		FIELDS.put(Field.PHY_DIURESIS_ABNORMAL, PatientHistory::getPhyDiuresisAbnormal);
+		FIELDS.put(Field.PHY_PERIOD_ABNORMAL, PatientHistory::getPhyPeriodAbnormal);
+		FIELDS.put(Field.PHY_HRT_ABNORMAL, PatientHistory::getPhyHrtAbnormal);
+	}
 
 	private final PatientHistoryIoOperations patientHistoryIoOperations;
 
@@ -47,9 +68,7 @@ public class PatientHistoryNotesProvider implements PatientNotesProvider {
 		List<PatientNote> notes = new ArrayList<>();
 		PatientHistory history = patientHistoryIoOperations.getByPatientId(patient.getCode());
 		if (history != null) {
-			for (String note : Arrays.asList(history.getFamilyNote(), history.getPatClosedNote(), history.getPatOpenNote(), history.getPatNote())) {
-				PatientNote.addIfPresent(notes, Source.ANAMNESIS, history.getId(), null, note);
-			}
+			FIELDS.forEach((field, getter) -> PatientNote.addIfPresent(notes, Source.ANAMNESIS, history.getId(), null, getter.apply(history), field));
 		}
 		return notes;
 	}
