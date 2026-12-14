@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2024 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -55,6 +55,7 @@ public class TestPatient {
 	private static String profession = "business";
 	private String anamnesis = "anamnesis";
 	private String allergies = "allergies";
+	private String identifier = "TestIdentifier";
 	//private static Blob photo;
 	//private static Image photoImage;
 
@@ -76,6 +77,7 @@ public class TestPatient {
 			patient.setPatientConsensus(new PatientConsensus(true, false, patient));
 			patient.setAllergies(allergies);
 			patient.setAnamnesis(anamnesis);
+			patient.setIdentifier(identifier);
 
 		}
 
@@ -105,6 +107,7 @@ public class TestPatient {
 		patient.setProfession(profession);
 		patient.setAllergies(allergies);
 		patient.setAnamnesis(anamnesis);
+		patient.setIdentifier(identifier);
 	}
 
 	public void check(Patient patient) {
@@ -129,5 +132,6 @@ public class TestPatient {
 		assertThat(patient.getProfession()).isEqualTo(profession);
 		assertThat(patient.getAllergies()).isEqualTo(allergies);
 		assertThat(patient.getAnamnesis()).isEqualTo(anamnesis);
+		assertThat(patient.getIdentifier()).isEqualTo(identifier);
 	}
 }
