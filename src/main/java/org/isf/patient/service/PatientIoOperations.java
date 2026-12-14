@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -21,17 +21,24 @@
  */
 package org.isf.patient.service;
 
+import java.sql.Date;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.FlushModeType;
 
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.isf.generaldata.GeneralData;
 import org.isf.patient.model.Patient;
+import org.isf.patient.model.PatientAnonymizedEvent;
 import org.isf.patient.model.PatientMergedEvent;
+import org.isf.patient.model.PatientPii;
 import org.isf.patient.model.PatientProfilePhoto;
 import org.isf.utils.db.AuditorAwareInterface;
 import org.isf.utils.db.TranslateOHServiceException;
@@ -39,6 +46,7 @@ import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PageInfo;
 import org.isf.utils.pagination.PagedResponse;
+import org.isf.utils.pii.PersonallyIdentifiableInformation;
 import org.isf.utils.time.TimeTools;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -215,6 +223,62 @@ public class PatientIoOperations {
 	 */
 	public Patient updatePatient(Patient patient) throws OHServiceException {
 		return repository.save(patient);
+	}
+
+	/**
+	 * Irreversibly anonymizes the personal identification data of a {@link Patient}, keeping the clinical
+	 * records (admissions, lab, OPD, therapies, ...) for statistical use. The {@link PatientPii} is anonymized, the
+	 * profile photo is removed, the {@code anonymized} flag is set and a {@link PatientAnonymizedEvent} lets the other
+	 * modules anonymize their copies of the patient data. Notes are left as they are. The caller is responsible for
+	 * removing any linked DICOM images.
+	 *
+	 * @param patient the {@link Patient} to anonymize.
+	 * @return the anonymized {@link Patient}.
+	 * @throws OHServiceException
+	 */
+	public Patient anonymizePatient(Patient patient) throws OHServiceException {
+		PersonallyIdentifiableInformation.anonymizeAll(PatientPii.class, patient);
+		if (patient.getBirthDate() != null) {
+			// Keep only the birth year (needed for age statistics) and drop the exact day/month, which would
+			// otherwise remain a re-identifying detail.
+			patient.setBirthDate(patient.getBirthDate().withDayOfYear(1));
+		}
+		// Remove the profile photo: when photos are stored on the filesystem delete the file too, but always
+		// detach the DB relation so no profile photo remains linked to the record.
+		if (!LOAD_FROM_DB.equals(GeneralData.PATIENTPHOTOSTORAGE)) {
+			fileSystemPatientPhotoRepository.delete(GeneralData.PATIENTPHOTOSTORAGE, patient.getCode());
+		}
+		patient.setPatientProfilePhoto(null);
+		patient.setAnonymized(true);
+		applicationEventPublisher.publishEvent(new PatientAnonymizedEvent(patient));
+		return repository.saveAndFlush(patient);
+	}
+
+	/**
+	 * Returns the personal data of an anonymized {@link Patient} as stored in the database, ignoring the changes not saved yet.
+	 *
+	 * @param code the patient code
+	 * @return the stored birth date and {@link PatientPii}, or {@code null} if the patient does not exist or is not anonymized
+	 */
+	public Patient getStoredAnonymizedPatient(Integer code) {
+		String columns = Arrays.stream(PatientPii.values()).map(PatientPii::getColumn).collect(Collectors.joining(", "));
+		// no flush before reading: the changes about to be validated must not reach the database
+		List<?> rows = entityManager.createNativeQuery("SELECT PAT_BDATE, " + columns + " FROM OH_PATIENT WHERE PAT_ANONYMIZED = 1 AND PAT_ID = :code")
+			.setParameter("code", code)
+			.setFlushMode(FlushModeType.COMMIT)
+			.getResultList();
+		if (rows.isEmpty()) {
+			return null;
+		}
+		Object[] row = (Object[]) rows.get(0);
+		Patient stored = new Patient();
+		stored.setBirthDate(row[0] instanceof Date date ? date.toLocalDate() : (LocalDate) row[0]);
+		PatientPii[] personalData = PatientPii.values();
+		for (int i = 0; i < personalData.length; i++) {
+			personalData[i].set(stored, (String) row[i + 1]);
+		}
+		stored.setAnonymized(true);
+		return stored;
 	}
 
 	/**

@@ -23,6 +23,7 @@ package org.isf.patient.manager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.time.LocalDate;
 
@@ -47,6 +48,8 @@ import org.isf.distype.service.DiseaseTypeIoOperationRepository;
 import org.isf.examination.TestPatientExamination;
 import org.isf.examination.model.PatientExamination;
 import org.isf.examination.service.ExaminationIoOperationRepository;
+import org.isf.generaldata.GeneralData;
+import org.isf.generaldata.MessageBundle;
 import org.isf.patient.TestPatient;
 import org.isf.patient.TestPatientMergedEventListener;
 import org.isf.patient.model.Patient;
@@ -54,8 +57,10 @@ import org.isf.patient.service.PatientIoOperationRepository;
 import org.isf.priceslist.TestPriceList;
 import org.isf.priceslist.model.PriceList;
 import org.isf.priceslist.service.PricesListIoOperationRepository;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.visits.TestVisit;
 import org.isf.visits.model.Visit;
 import org.isf.visits.service.VisitsIoOperationRepository;
@@ -107,6 +112,7 @@ class PatientBrowserManagerMergeTest extends OHCoreTestCase {
 
 	@BeforeAll
 	static void setUpClass() {
+		GeneralData.PATIENTPHOTOSTORAGE = "DB";
 		testPatient = new TestPatient();
 		testPatientExamination = new TestPatientExamination();
 		testAdmission = new TestAdmission();
@@ -379,6 +385,21 @@ class PatientBrowserManagerMergeTest extends OHCoreTestCase {
 			.has(
 				new Condition<Throwable>(
 					e -> ((OHServiceException) e).getMessages().size() == 1, "Expecting two validation error messages"));
+	}
+
+	@Test
+	void mergePatient_shouldThrow_whenObsoletePatientIsAnonymized() throws Exception {
+		Patient patient = patientIoOperationRepository.saveAndFlush(testPatient.setup(false));
+		Integer otherCode = patientIoOperationRepository.saveAndFlush(testPatient.setup(false)).getCode();
+		patientBrowserManager.anonymizePatient(otherCode);
+		Patient anonymized = patientBrowserManager.getPatientById(otherCode);
+
+		String anonymizedMessage = MessageBundle.getMessage("angal.admission.cannotmergeanonymizedpatients.msg");
+		Throwable thrown = catchThrowable(() -> patientBrowserManager.mergePatient(patient, anonymized));
+
+		assertThat(thrown).isInstanceOf(OHDataValidationException.class);
+		assertThat(((OHDataValidationException) thrown).getMessages()).extracting(OHExceptionMessage::getMessage).contains(anonymizedMessage);
+		assertThat(patientBrowserManager.getPatientById(otherCode)).isNotNull();
 	}
 
 	private void assertThatObsoletePatientWasDeletedAndMergedIsTheActiveOne(Patient mergedPatient, Patient obsoletePatient) {

@@ -254,6 +254,23 @@ class VisitManagerTest extends OHCoreTestCase {
 	}
 
 	@Test
+	void newVisits_shouldNotScheduleSms_whenPatientIsAnonymized() throws Exception {
+		GeneralData.PATIENTPHOTOSTORAGE = "DB";
+		List<Visit> visits = new ArrayList<>();
+		int id = setupTestVisit(false);
+		Visit visit = visitsIoOperationRepository.findById(id).orElse(null);
+		assertThat(visit).isNotNull();
+		visit.getPatient().setAnonymized(true);
+		patientIoOperationRepository.saveAndFlush(visit.getPatient());
+		LocalDateTime date = TimeTools.getNow();
+		visit.setDate(date.plusMonths(1));
+		visits.add(visit);
+		assertThat(visitManager.newVisits(visits)).isTrue();
+
+		assertThat(smsOperations.getAll(date, date.plusMonths(1))).isEmpty();
+	}
+
+	@Test
 	void newVisits_shouldScheduleOneSms_whenNoteIsTooLong() throws Exception {
 		GeneralData.PATIENTPHOTOSTORAGE = "DB";
 		List<Visit> visits = new ArrayList<>();
