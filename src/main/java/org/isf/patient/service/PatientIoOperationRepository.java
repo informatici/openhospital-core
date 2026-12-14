@@ -67,5 +67,7 @@ public interface PatientIoOperationRepository extends JpaRepository<Patient, Int
 	
 	List<Patient> findAllByCodeIn(List<Integer> codes);
 
-	Optional<Patient> findByExistingCode(String folderNumber);
+	List<Patient> findByIdentifier(String identifier);
+
+	boolean existsByIdentifier(String identifier);
 }

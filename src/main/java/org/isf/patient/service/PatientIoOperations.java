@@ -340,15 +340,22 @@ public class PatientIoOperations {
 	/**
 	 * Method that returns the Patient with specified folder number.
 	 *
-	 * @param existingCode - the list of patient's code.
+	 * @param identifier - the list of patient's code.
 	 * @return the {@link Patient}.
 	 * @throws OHServiceException
 	 */
-	public Patient getPatientByExistingCode(String existingCode) throws OHServiceException {
-		if (existingCode == null || existingCode.isEmpty()) {
+	public List<Patient> getPatientByIdentifier(String identifier) throws OHServiceException {
+		if (identifier == null || identifier.isEmpty()) {
 			return null;
 		}
 
-		return repository.findByExistingCode(existingCode).orElse(null);
+		return repository.findByIdentifier(identifier);
+	}
+
+	public boolean isPatientIdentifierPresent(String identifier) throws OHServiceException {
+		if (identifier == null || identifier.isEmpty()) {
+			return false;
+		}
+		return repository.existsByIdentifier(identifier);
 	}
 }

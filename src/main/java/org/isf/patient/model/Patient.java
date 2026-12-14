@@ -159,8 +159,8 @@ public class Patient extends SoftDeletableAuditable<String> {
 	@Column(name="PAT_ALLERGIES")
 	private String allergies;
 
-	@Column(name="PAT_EXISTING_CODE")
-	private String existingCode;
+	@Column(name="PAT_IDENTIFIER")
+	private String identifier;
 
 	@Version
 	@Column(name="PAT_LOCK")
@@ -202,7 +202,7 @@ public class Patient extends SoftDeletableAuditable<String> {
 		this.taxCode = "";
 		this.maritalStatus = "";
 		this.profession = "";
-		this.existingCode = "";
+		this.identifier = null;
 	}
 
 	public Patient(Opd opd) {
@@ -290,7 +290,7 @@ public class Patient extends SoftDeletableAuditable<String> {
 				   String address, String city, String nextKin, String telephone, String note,
 				   String motherName, char mother, String fatherName, char father,
 				   String bloodType, char economicStatus, char parentTogether, String taxCode,
-				   String maritalStatus, String profession, String existingCode) { //Changed EduLev with bloodType
+				   String maritalStatus, String profession, String identifier) { //Changed EduLev with bloodType
 		this.code = code;
 		this.firstName = firstName;
 		this.secondName = secondName;
@@ -314,7 +314,7 @@ public class Patient extends SoftDeletableAuditable<String> {
 		this.taxCode = taxCode;
 		this.maritalStatus = maritalStatus;
 		this.profession = profession;
-		this.existingCode = existingCode;
+		this.identifier = identifier;
 	}
 
 	public PatientConsensus getPatientConsensus() {
@@ -537,12 +537,12 @@ public class Patient extends SoftDeletableAuditable<String> {
 		return patientProfilePhoto;
 	}
 
-	public String getExistingCode() {
-		return existingCode;
+	public String getIdentifier() {
+		return identifier;
 	}
 
-	public void setExistingCode(String existingCode) {
-		this.existingCode = existingCode;
+	public void setIdentifier(String identifier) {
+		this.identifier = identifier;
 	}
 
 	/**
