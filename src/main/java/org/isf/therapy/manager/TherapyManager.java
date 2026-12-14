@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -187,6 +187,10 @@ public class TherapyManager {
 						date = date.withHour(8);
 						if (date.isAfter(TimeTools.getDateToday24())) {
 							Patient pat = patientManager.getPatientById(patID);
+							if (pat.isAnonymized()) {
+								// OP-886: the telephone of an anonymized patient is gone, there is nobody to remind
+								break;
+							}
 
 							Sms sms = new Sms();
 							sms.setSmsDateSched(date);
