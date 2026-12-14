@@ -41,6 +41,7 @@ import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
 
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.annotations.ColumnDefault;
 import org.isf.anamnesis.model.PatientHistory;
 import org.isf.opd.model.Opd;
 import org.isf.patconsensus.model.PatientConsensus;
@@ -144,6 +145,10 @@ public class Patient extends SoftDeletableAuditable<String> {
 	@NotNull
 	@Column(name="PAT_DELETED", columnDefinition = "char(1) default 'N'")
 	private char deleted = 'N';
+
+	@Column(name="PAT_ANONYMIZED")
+	@ColumnDefault("false")
+	private boolean anonymized;
 
 	/**
 	 * field for "ui"
@@ -532,6 +537,14 @@ public class Patient extends SoftDeletableAuditable<String> {
     public void setDeleted(char deleted) {
         this.deleted = deleted;
     }
+
+	public boolean isAnonymized() {
+		return anonymized;
+	}
+
+	public void setAnonymized(boolean anonymized) {
+		this.anonymized = anonymized;
+	}
 
 	public PatientProfilePhoto getPatientProfilePhoto() {
 		return patientProfilePhoto;
