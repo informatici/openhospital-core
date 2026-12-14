@@ -42,6 +42,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -162,6 +163,96 @@ class Tests extends OHCoreTestCase {
 		} finally {
 			GeneralData.LANGUAGE = previousLanguage;
 			deleteRecursively(baseFolder);
+		}
+	}
+
+	@Test
+	void testGetExamsListPdfUsesRequestedLanguage() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path baseFolder = Path.of(RPT_BASE);
+		Path italianFolder = baseFolder.resolve("it");
+		Path italianBundle = italianFolder.resolve("examslist.properties");
+		boolean italianFolderExisted = Files.isDirectory(italianFolder);
+		byte[] previousItalianBundle = Files.exists(italianBundle) ? Files.readAllBytes(italianBundle) : null;
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			// the server is configured in English, but the caller asks for another language
+			GeneralData.LANGUAGE = "en";
+			Files.createDirectories(italianFolder);
+			Files.writeString(italianBundle, "jTitle=Elenco esami\n");
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
+			when(hospital.getDescription()).thenReturn("Description");
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+			when(dataSource.getConnection()).thenReturn(connection);
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
+							.thenReturn(jasperPrint);
+			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
+							.thenAnswer((Answer<Void>) invocation -> null);
+
+			JasperReportResultDto jasperReportResultDto = jasperReportsManager.getExamsListPdf("it");
+			assertThat(jasperReportResultDto).isNotNull();
+			assertThat(captor.getValue()).containsEntry(JRParameter.REPORT_LOCALE, Locale.forLanguageTag("it"));
+			assertThat(captor.getValue().get(JRParameter.REPORT_RESOURCE_BUNDLE)).isInstanceOf(java.util.ResourceBundle.class);
+			assertThat(((java.util.ResourceBundle) captor.getValue().get(JRParameter.REPORT_RESOURCE_BUNDLE)).getString("jTitle"))
+					.isEqualTo("Elenco esami");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			Files.deleteIfExists(italianBundle);
+			if (!italianFolderExisted) {
+				Files.deleteIfExists(italianFolder);
+			}
+			if (previousItalianBundle != null) {
+				Files.write(italianBundle, previousItalianBundle);
+			}
+		}
+	}
+
+	@Test
+	void testGetExamsListPdfFallsBackToConfiguredLanguage() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path baseFolder = Path.of(RPT_BASE);
+		Path defaultBundle = baseFolder.resolve("examslist.properties");
+		byte[] previousDefaultBundle = Files.exists(defaultBundle) ? Files.readAllBytes(defaultBundle) : null;
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class);
+						MockedStatic<JasperFillManager> mockedJasperFillManager = mockStatic(JasperFillManager.class);
+						MockedStatic<JasperExportManager> mockedJasperExportManager = mockStatic(JasperExportManager.class)) {
+			GeneralData.LANGUAGE = "en";
+			Files.createDirectories(baseFolder);
+			Files.writeString(defaultBundle, "jTitle=Exams list\n");
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			when(hospitalBrowsingManager.getHospital()).thenReturn(hospital);
+			when(hospital.getDescription()).thenReturn("Description");
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			when(jasperReport.getAllBands()).thenReturn(new JRBand[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+			when(dataSource.getConnection()).thenReturn(connection);
+			ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+			mockedJasperFillManager.when(() -> JasperFillManager.fillReport(any(JasperReport.class), captor.capture(), any(Connection.class)))
+							.thenReturn(jasperPrint);
+			mockedJasperExportManager.when(() -> JasperExportManager.exportReportToPdfFile(any(JasperPrint.class), any(String.class)))
+							.thenAnswer((Answer<Void>) invocation -> null);
+
+			jasperReportsManager.getExamsListPdf(null);
+			assertThat(captor.getValue()).containsEntry(JRParameter.REPORT_LOCALE, Locale.forLanguageTag("en"));
+			assertThat(((java.util.ResourceBundle) captor.getValue().get(JRParameter.REPORT_RESOURCE_BUNDLE)).getString("jTitle"))
+					.isEqualTo("Exams list");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			Files.deleteIfExists(defaultBundle);
+			if (previousDefaultBundle != null) {
+				Files.write(defaultBundle, previousDefaultBundle);
+			}
 		}
 	}
 
@@ -313,6 +404,33 @@ class Tests extends OHCoreTestCase {
 
 			// the localized title wins over the one sitting next to the report
 			assertThat(reports).extracting(ReportLauncherDto::getTitle).containsExactly("localized title");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+		}
+	}
+
+	@Test
+	void testGetReportsListUsesRequestedLanguage() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class)) {
+			// the server is configured in English, but the caller asks for the Italian titles
+			GeneralData.LANGUAGE = "en";
+
+			Files.createDirectories(statFolder.resolve("it"));
+			Files.createFile(statFolder.resolve("POI_ByAgeBySex.jasper"));
+			Files.writeString(statFolder.resolve("POI_ByAgeBySex.properties"), "jTitle=Patients by age and sex\n");
+			Files.writeString(statFolder.resolve("it").resolve("POI_ByAgeBySex.properties"), "jTitle=Pazienti per età e sesso\n");
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+			List<ReportLauncherDto> reports = jasperReportsManager.getReportsList("it");
+
+			assertThat(reports).extracting(ReportLauncherDto::getTitle).containsExactly("Pazienti per età e sesso");
 		} finally {
 			GeneralData.LANGUAGE = previousLanguage;
 			deleteRecursively(statFolder);
