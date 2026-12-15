@@ -158,6 +158,38 @@ public class JasperReportsManager {
 		return language;
 	}
 
+	private String resolveBundleLanguage(String jasperFileFolder, String jasperFileName, String lang) {
+		String requested = normalizeReportLanguage(lang).replace('-', '_');
+		Path exactPath = Path.of(jasperFileFolder, requested, jasperFileName + ".properties");
+		if (Files.exists(exactPath)) {
+			return requested;
+		}
+		String languageOnly = requested.contains("_") ? requested.substring(0, requested.indexOf('_')) : requested;
+		Path languageOnlyPath = Path.of(jasperFileFolder, languageOnly, jasperFileName + ".properties");
+		if (Files.exists(languageOnlyPath)) {
+			return languageOnly;
+		}
+		Path folderPath = Path.of(jasperFileFolder);
+		if (Files.isDirectory(folderPath)) {
+			String prefix = languageOnly + "_";
+			try (Stream<Path> candidates = Files.list(folderPath)) {
+				Optional<String> match = candidates
+					.filter(Files::isDirectory)
+					.map(path -> path.getFileName().toString())
+					.filter(name -> name.startsWith(prefix))
+					.sorted()
+					.filter(name -> Files.exists(folderPath.resolve(name).resolve(jasperFileName + ".properties")))
+					.findFirst();
+				if (match.isPresent()) {
+					return match.get();
+				}
+			} catch (IOException e) {
+				LOGGER.debug(">> error resolving language folder for report '{}'", jasperFileName, e);
+			}
+		}
+		return requested;
+	}
+
 	private void collectReports(String folder, String language, List<ReportLauncherDto> reports) {
 		Path folderPath = Path.of(folder);
 		if (!Files.isDirectory(folderPath)) {
@@ -191,7 +223,8 @@ public class JasperReportsManager {
 	private String getReportTitle(Path reportFolder, String fileName, String language) {
 		// a missing localized bundle is the normal case for English, whose properties live next to the report: it is checked
 		// beforehand so that the fallback does not log an error for every single report
-		Path localizedPath = reportFolder.resolve(language).resolve(fileName + ".properties");
+		String resolvedLanguage = resolveBundleLanguage(reportFolder.toString(), fileName, language);
+		Path localizedPath = reportFolder.resolve(resolvedLanguage).resolve(fileName + ".properties");
 		String title = null;
 		if (Files.exists(localizedPath)) {
 			title = MessageBundle.loadPropertiesFileUtf8(localizedPath, LOGGER).getProperty(REPORT_TITLE_PROPERTY);
@@ -1054,7 +1087,7 @@ public class JasperReportsManager {
 
 	public void getGenericReportFromDateToDateExcel(LocalDate fromDate, LocalDate toDate, String jasperFileFolder, String jasperFileName, String exportFilename,
 		String lang) throws OHServiceException {
-
+		// lang is accepted for API/future localization support; Excel export uses a raw SQL query and does not load report bundles.
 		try {
 			String filename = compileJasperFilename(jasperFileFolder, jasperFileName);
 			File jasperFile = new File(filename);
@@ -1088,7 +1121,7 @@ public class JasperReportsManager {
 
 	public void getGenericReportFromDateToDateExcel(String fromDate, String toDate, String jasperFileFolder, String jasperFileName, String exportFilename,
 		String lang) throws OHServiceException {
-
+		// lang is accepted for API/future localization support; Excel export uses a raw SQL query and does not load report bundles.
 		try {
 			File jasperFile = new File(compileJasperFilename(jasperFileFolder, jasperFileName));
 			JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
@@ -1238,7 +1271,7 @@ public class JasperReportsManager {
 		 * Some reports use pre-formatted dates, that need to be localized as well (days, months, etc...) For this reason we pass the same Locale used in the
 		 * application (otherwise it would use the Locale used on the user client machine)
 		 */
-		String language = normalizeReportLanguage(lang);
+		String language = resolveBundleLanguage(jasperFileFolder, jasperFileName, lang);
 		parameters.put(JRParameter.REPORT_LOCALE, Locale.forLanguageTag(language.replace('_', '-')));
 
 		addReportBundleParameter(JRParameter.REPORT_RESOURCE_BUNDLE, jasperFileFolder, jasperFileName, parameters, language);
@@ -1314,7 +1347,7 @@ public class JasperReportsManager {
 	private void addReportBundleParameter(String jasperParameter, String jasperFileFolder, String jasperFileName, Map<String, Object> parameters,
 			String lang) {
 		// This is needed because new Locale() returns lowercase codes (eg. "am_et") and this would fail the path case matching
-		String language = normalizeReportLanguage(lang);
+		String language = resolveBundleLanguage(jasperFileFolder, jasperFileName, lang);
 		Path langSpecificPath = Path.of(jasperFileFolder, language, jasperFileName + ".properties");
 		// TODO: Remove legacy fallback after all installations include file migrations (OP-214)
 		Path legacyPath = Path.of(jasperFileFolder, jasperFileName + "_" + language + ".properties");

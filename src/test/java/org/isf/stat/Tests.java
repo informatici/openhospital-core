@@ -438,6 +438,35 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
+	void testGetReportsListResolvesLanguageOnlyToCountryFolder() throws Exception {
+		String previousLanguage = GeneralData.LANGUAGE;
+		Path statFolder = Path.of(RPT_STAT);
+		assumeNoReportFolders();
+		try (MockedStatic<JRLoader> mockedJRLoader = mockStatic(JRLoader.class)) {
+			// the UI sends only the language, but the report folder carries the country (e.g. am_ET)
+			GeneralData.LANGUAGE = "en";
+
+			Files.createDirectories(statFolder.resolve("am_ET"));
+			Files.createFile(statFolder.resolve("POI_ByAgeBySex.jasper"));
+			Files.writeString(statFolder.resolve("POI_ByAgeBySex.properties"), "jTitle=Patients by age and sex\n");
+			Files.writeString(statFolder.resolve("am_ET").resolve("POI_ByAgeBySex.properties"), "jTitle=localized title\n");
+
+			when(jasperReport.getParameters()).thenReturn(new JRParameter[] {});
+			mockedJRLoader.when(() -> JRLoader.loadObject(any(File.class))).thenReturn(jasperReport);
+
+			JasperReportsManager jasperReportsManager = new JasperReportsManager(hospitalBrowsingManager, dataSource, wardBrowserManager);
+
+			assertThat(jasperReportsManager.getReportsList("am"))
+				.extracting(ReportLauncherDto::getTitle).containsExactly("localized title");
+			assertThat(jasperReportsManager.getReportsList("am-ET"))
+				.extracting(ReportLauncherDto::getTitle).containsExactly("localized title");
+		} finally {
+			GeneralData.LANGUAGE = previousLanguage;
+			deleteRecursively(statFolder);
+		}
+	}
+
+	@Test
 	void testGetReportsListWithReportInSubfolder() throws Exception {
 		String previousLanguage = GeneralData.LANGUAGE;
 		Path extraFolder = Path.of(RPT_EXTRA);
