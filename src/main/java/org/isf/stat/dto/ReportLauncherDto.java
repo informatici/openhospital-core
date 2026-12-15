@@ -28,6 +28,7 @@ import java.util.List;
 /**
  * Describes a stat report that can be launched by the user: where its compiled {@code .jasper} file lives, its file name (without extension), its localized
  * title and the names of the parameters the user is expected to fill in (e.g. {@code month}/{@code year} or {@code fromdate}/{@code todate}).
+ * To launch the report, the values filled in by the user are carried by {@code inputValues}.
  */
 public class ReportLauncherDto implements Serializable {
 
@@ -35,6 +36,7 @@ public class ReportLauncherDto implements Serializable {
 	private String fileName;
 	private String title;
 	private List<String> userInputParameters = new ArrayList<>();
+	private ReportInputValuesDto inputValues;
 
 	public ReportLauncherDto() {
 	}
@@ -76,5 +78,13 @@ public class ReportLauncherDto implements Serializable {
 
 	public void setUserInputParameters(List<String> userInputParameters) {
 		this.userInputParameters = userInputParameters;
+	}
+
+	public ReportInputValuesDto getInputValues() {
+		return inputValues;
+	}
+
+	public void setInputValues(ReportInputValuesDto inputValues) {
+		this.inputValues = inputValues;
 	}
 }
