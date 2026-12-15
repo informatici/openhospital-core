@@ -1,6 +1,6 @@
 /*
  * Open Hospital (www.open-hospital.org)
- * Copyright © 2006-2025 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
+ * Copyright © 2006-2026 Informatici Senza Frontiere (info@informaticisenzafrontiere.org)
  *
  * Open Hospital is a free and open source software for healthcare data management.
  *
@@ -21,9 +21,12 @@
  */
 package org.isf.medicalstockward.service;
 
+import java.util.List;
+
 import org.isf.medicalstockward.model.MovementWardLog;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface MovementWardLogIoOperationRepository extends JpaRepository<MovementWardLog, Integer> {
 
+	List<MovementWardLog> findByPatientCode(Integer patientCode);
 }
