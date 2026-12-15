@@ -34,6 +34,7 @@ import org.isf.encounter.model.EncounterStatus;
 import org.isf.encounter.service.EncounterIoOperations;
 import org.isf.generaldata.MessageBundle;
 import org.isf.patient.model.Patient;
+import org.isf.utils.exception.OHDataLockFailureException;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
@@ -150,6 +151,40 @@ public class EncounterBrowserManager {
 	}
 
 	/**
+	 * Cancel an {@link Encounter} opened in error, or for an interaction that never occurred. It is kept on record, never
+	 * deleted. Every record still in force must be detached or cancelled first.
+	 *
+	 * @param encounter the encounter, as last read: cancelling fails if it has been changed since
+	 * @param reason why the encounter is cancelled, mandatory
+	 * @return the cancelled encounter.
+	 * @throws OHServiceException if the reason is missing, or the encounter is already cancelled or still holds records in
+	 * force
+	 */
+	@Transactional(rollbackFor = OHServiceException.class)
+	public Encounter cancelEncounter(Encounter encounter, String reason) throws OHServiceException {
+		String cancelReason = reason == null ? "" : reason.trim();
+		if (cancelReason.isEmpty()) {
+			throw validation("angal.encounter.thecancelreasonismandatory.msg");
+		}
+		if (cancelReason.length() > Encounter.CANCEL_REASON_LENGTH) {
+			throw new OHDataValidationException(new OHExceptionMessage(
+							MessageBundle.formatMessage("angal.encounter.thecancelreasonistoolong.fmt.msg", Encounter.CANCEL_REASON_LENGTH)));
+		}
+		Encounter locked = lockForLifecycle(encounter);
+		if (locked.getStatus() == EncounterStatus.CANCELLED) {
+			throw validation("angal.encounter.theencounterisalreadycancelled.msg");
+		}
+		for (EncounterRecordType type : EncounterRecordType.values()) {
+			if (ioOperations.countValidRecords(type, locked.getId()) > 0) {
+				throw validation("angal.encounter.anencounterholdingrecordsinforcecannotbecancelled.msg");
+			}
+		}
+		locked.setStatus(EncounterStatus.CANCELLED);
+		locked.setCancelReason(cancelReason);
+		return ioOperations.saveEncounter(locked);
+	}
+
+	/**
 	 * @param encounter the encounter
 	 * @param type the kind of record
 	 * @return the ids of the records of that kind that belong to the encounter, in ascending order.
@@ -225,6 +260,23 @@ public class EncounterBrowserManager {
 		Encounter locked = encounter == null ? null : ioOperations.lockEncounter(encounter.getId());
 		if (locked == null) {
 			throw validation("angal.encounter.theencounterdoesnotexist.msg");
+		}
+		return locked;
+	}
+
+	/**
+	 * Lock the patient of the encounter, then the encounter, as every operation that changes how many encounters the
+	 * patient has open must, and fail if the encounter has been changed since it was read.
+	 */
+	private Encounter lockForLifecycle(Encounter encounter) throws OHServiceException {
+		Encounter current = encounter == null ? null : ioOperations.getEncounter(encounter.getId()).orElse(null);
+		if (current == null) {
+			throw validation("angal.encounter.theencounterdoesnotexist.msg");
+		}
+		ioOperations.lockPatient(current.getPatient().getCode());
+		Encounter locked = lock(current);
+		if (encounter.getLock() != locked.getLock()) {
+			throw new OHDataLockFailureException(message("angal.sql.thedatahasbeenupdatedbysomeoneelse.msg"));
 		}
 		return locked;
 	}

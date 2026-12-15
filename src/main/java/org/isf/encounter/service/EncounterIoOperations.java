@@ -110,6 +110,7 @@ public class EncounterIoOperations {
 	 * @return the locked patient, or {@code null} if it does not exist.
 	 */
 	public Patient lockPatient(int patientCode) {
+		entityManager.flush();
 		return entityManager.find(Patient.class, patientCode, LockModeType.PESSIMISTIC_WRITE);
 	}
 
@@ -117,9 +118,12 @@ public class EncounterIoOperations {
 	 * Take a pessimistic write lock on the encounter until the transaction ends, re-reading it from the database. Every
 	 * operation that attaches or detaches records takes it, so that two concurrent attachments cannot both pass validation.
 	 *
+	 * Pending changes are flushed first, so that re-reading it does not discard them.
+	 *
 	 * @return the locked encounter, or {@code null} if it does not exist.
 	 */
 	public Encounter lockEncounter(int encounterId) {
+		entityManager.flush();
 		Encounter encounter = entityManager.find(Encounter.class, encounterId, LockModeType.PESSIMISTIC_WRITE);
 		if (encounter != null) {
 			entityManager.refresh(encounter, LockModeType.PESSIMISTIC_WRITE);
@@ -128,6 +132,18 @@ public class EncounterIoOperations {
 	}
 
 	/* the records of an encounter */
+
+	/**
+	 * @return how many records of one type, still in force, belong to the encounter: neither deactivated, nor deleted,
+	 * nor invalidated.
+	 */
+	public long countValidRecords(EncounterRecordType type, int encounterId) {
+		entityManager.flush();
+		return ((Number) entityManager
+						.createNativeQuery("select count(*) from " + type.getTable() + " where " + type.getEncounterColumn() + " = ?1 and ("
+										+ type.getValidCondition() + ")")
+						.setParameter(1, encounterId).getSingleResult()).longValue();
+	}
 
 	/**
 	 * @return {@code true} if the record exists.

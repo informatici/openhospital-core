@@ -3,7 +3,8 @@
 -- OH_ENCOUNTER_CLASS is a dictionary: a new kind of encounter is a row, not a table. The CORE enforces the rules from the
 -- class configuration (ENCL_MAX_OPEN, ENCL_ALLOW_OPD, ENCL_ALLOW_ADMISSION), never from hard-coded class codes.
 -- OH_ENCOUNTER belongs to one patient and one class, and is never physically deleted.
--- The activity tables point to the encounter through a nullable *_ENC_ID: a record may stay standalone.
+-- The activity tables point to the encounter through a nullable *_ENC_ID: a record may stay standalone. Nothing is migrated:
+-- the existing records stay standalone, and the new columns stay empty.
 
 CREATE TABLE OH_ENCOUNTER_CLASS (
 	ENCL_ID INT NOT NULL AUTO_INCREMENT,
@@ -87,51 +88,3 @@ ALTER TABLE OH_BILLITEMS ADD COLUMN BLI_ENC_ID INT NULL DEFAULT NULL,
 ALTER TABLE OH_PATIENTEXAMINATION ADD COLUMN PEX_ENC_ID INT NULL DEFAULT NULL,
 	ADD KEY FK_PATIENTEXAMINATION_ENCOUNTER (PEX_ENC_ID),
 	ADD CONSTRAINT FK_PATIENTEXAMINATION_ENCOUNTER FOREIGN KEY (PEX_ENC_ID) REFERENCES OH_ENCOUNTER (ENC_ID) ON DELETE NO ACTION ON UPDATE NO ACTION;
-
--- Migration of the existing records. Nothing is converted destructively and nothing is deleted; a record that cannot be
--- attached reliably stays standalone and can be attached later.
--- ENC_MIGRATED_FROM_* only carries the source row while the encounters are created, and is dropped at the end.
-ALTER TABLE OH_ENCOUNTER ADD COLUMN ENC_MIGRATED_FROM_OPD INT NULL DEFAULT NULL, ADD COLUMN ENC_MIGRATED_FROM_ADM INT NULL DEFAULT NULL;
-
--- 1. each valid OPD -> one finished AMB encounter. When the patient left is not recorded, so the end stays unknown.
-INSERT INTO OH_ENCOUNTER (ENC_PAT_ID, ENC_ENCL_ID, ENC_STATUS, ENC_DATE_START, ENC_DATE_END, ENC_CLOSE_REASON,
-		ENC_CREATION_SOURCE, ENC_LAST_ACTIVITY, ENC_CREATED_BY, ENC_CREATED_DATE, ENC_LAST_MODIFIED_BY, ENC_LAST_MODIFIED_DATE,
-		ENC_MIGRATED_FROM_OPD)
-	SELECT OPD_PAT_ID, (SELECT ENCL_ID FROM OH_ENCOUNTER_CLASS WHERE ENCL_CODE = 'AMB'), 'FINISHED', OPD_DATE, NULL, 'MIGRATION',
-		'MIGRATION', OPD_DATE, 'admin', NOW(), 'admin', NOW(), OPD_ID
-	FROM OH_OPD
-	WHERE OPD_PAT_ID IS NOT NULL AND OPD_ACTIVE = 1
-	ORDER BY OPD_ID;
-
--- 2. each valid admission -> one IMP encounter: finished at its discharge date when discharged, in progress otherwise
-INSERT INTO OH_ENCOUNTER (ENC_PAT_ID, ENC_ENCL_ID, ENC_STATUS, ENC_DATE_START, ENC_DATE_END, ENC_CLOSE_REASON,
-		ENC_CREATION_SOURCE, ENC_LAST_ACTIVITY, ENC_CREATED_BY, ENC_CREATED_DATE, ENC_LAST_MODIFIED_BY, ENC_LAST_MODIFIED_DATE,
-		ENC_MIGRATED_FROM_ADM)
-	SELECT ADM_PAT_ID, (SELECT ENCL_ID FROM OH_ENCOUNTER_CLASS WHERE ENCL_CODE = 'IMP'),
-		CASE WHEN ADM_DATE_DIS IS NULL THEN 'IN_PROGRESS' ELSE 'FINISHED' END, ADM_DATE_ADM, ADM_DATE_DIS,
-		CASE WHEN ADM_DATE_DIS IS NULL THEN NULL ELSE 'DISCHARGE' END,
-		'MIGRATION', COALESCE(ADM_DATE_DIS, ADM_DATE_ADM), 'admin', NOW(), 'admin', NOW(), ADM_ID
-	FROM OH_ADMISSION
-	WHERE ADM_DELETED = 'N' AND ADM_ACTIVE = 1
-	ORDER BY ADM_ID;
-
-UPDATE OH_OPD JOIN OH_ENCOUNTER ON ENC_MIGRATED_FROM_OPD = OPD_ID SET OPD_ENC_ID = ENC_ID;
-UPDATE OH_ADMISSION JOIN OH_ENCOUNTER ON ENC_MIGRATED_FROM_ADM = ADM_ID SET ADM_ENC_ID = ENC_ID;
-
--- 3. the records that name their parent themselves follow it; when they name both an OPD and an admission they are ambiguous
--- and stay standalone
-UPDATE OH_OPERATIONROW JOIN OH_OPD ON OPD_ID = OPER_OPD_ID
-	SET OPER_ENC_ID = OPD_ENC_ID
-	WHERE OPER_ADMISSION_ID IS NULL AND OPD_ENC_ID IS NOT NULL;
-UPDATE OH_OPERATIONROW JOIN OH_ADMISSION ON ADM_ID = OPER_ADMISSION_ID
-	SET OPER_ENC_ID = ADM_ENC_ID
-	WHERE OPER_OPD_ID IS NULL AND ADM_ENC_ID IS NOT NULL;
--- a bill made out for an admission of the same patient: its lines are the charges of that admission
-UPDATE OH_BILLITEMS
-	JOIN OH_BILLS ON BLL_ID = BLI_ID_BILL
-	JOIN OH_ADMISSION ON ADM_ID = BLL_ADM_ID
-	SET BLI_ENC_ID = ADM_ENC_ID
-	WHERE ADM_ENC_ID IS NOT NULL AND BLL_ID_PAT = ADM_PAT_ID;
--- laboratory, therapies, ward movements and patient examinations do not name an OPD or an admission: they stay standalone
-
-ALTER TABLE OH_ENCOUNTER DROP COLUMN ENC_MIGRATED_FROM_OPD, DROP COLUMN ENC_MIGRATED_FROM_ADM;

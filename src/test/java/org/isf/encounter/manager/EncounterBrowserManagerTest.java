@@ -71,6 +71,7 @@ import org.isf.opd.service.OpdIoOperationRepository;
 import org.isf.patient.TestPatient;
 import org.isf.patient.model.Patient;
 import org.isf.patient.service.PatientIoOperationRepository;
+import org.isf.utils.exception.OHDataLockFailureException;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.ward.TestWard;
 import org.isf.ward.model.Ward;
@@ -557,6 +558,88 @@ class EncounterBrowserManagerTest extends OHCoreTestCase {
 		// then:
 		entityManager.clear();
 		assertThat(opdIoOperationRepository.findById(opdId).orElseThrow().getEncounterId()).isEqualTo(encounter.getId());
+	}
+
+	/* cancelEncounter */
+
+	@Test
+	void cancelEncounter_shouldCancelIt_whenItHoldsNoRecordInForce() throws Exception {
+		// given: a laboratory attached then deactivated, no longer in force
+		Patient patient = setupPatient();
+		Encounter encounter = encounterBrowserManager.openEncounter(new Encounter(patient, ambulatory));
+		int labId = setupLaboratory(patient);
+		encounterBrowserManager.attach(encounter, EncounterRecordType.LABORATORY, labId);
+		Laboratory laboratory = labIoOperationRepository.findById(labId).orElseThrow();
+		laboratory.setActive(0);
+		labIoOperationRepository.saveAndFlush(laboratory);
+
+		// when:
+		Encounter cancelled = encounterBrowserManager.cancelEncounter(encounter, "  opened in error ");
+
+		// then:
+		assertThat(cancelled.getStatus()).isEqualTo(EncounterStatus.CANCELLED);
+		assertThat(cancelled.getCancelReason()).isEqualTo("opened in error");
+		assertThat(encounterBrowserManager.getOpenEncounters(patient.getCode())).isEmpty();
+		assertThat(encounterIoOperationRepository.findById(encounter.getId())).isPresent();
+	}
+
+	@Test
+	void cancelEncounter_shouldFail_whenItHoldsARecordInForce() throws Exception {
+		// given:
+		Patient patient = setupPatient();
+		Encounter encounter = encounterBrowserManager.openEncounter(new Encounter(patient, ambulatory));
+		encounterBrowserManager.attach(encounter, EncounterRecordType.LABORATORY, setupLaboratory(patient));
+
+		// then:
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(encounter, "opened in error")).isInstanceOf(OHDataValidationException.class);
+	}
+
+	@Test
+	void cancelEncounter_shouldFail_whenTheReasonIsMissingOrTooLong() throws Exception {
+		// given:
+		Encounter encounter = encounterBrowserManager.openEncounter(new Encounter(setupPatient(), ambulatory));
+
+		// then:
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(encounter, null)).isInstanceOf(OHDataValidationException.class);
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(encounter, " ")).isInstanceOf(OHDataValidationException.class);
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(encounter, "x".repeat(Encounter.CANCEL_REASON_LENGTH + 1)))
+						.isInstanceOf(OHDataValidationException.class);
+	}
+
+	@Test
+	void cancelEncounter_shouldFail_whenAlreadyCancelled() throws Exception {
+		// given:
+		Encounter encounter = encounterBrowserManager.openEncounter(new Encounter(setupPatient(), ambulatory));
+		Encounter cancelled = encounterBrowserManager.cancelEncounter(encounter, "opened in error");
+
+		// then:
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(cancelled, "again")).isInstanceOf(OHDataValidationException.class);
+	}
+
+	@Test
+	void cancelEncounter_shouldFail_whenTheEncounterChangedSinceItWasRead() throws Exception {
+		// given: a copy read before another change of the encounter
+		Encounter encounter = encounterBrowserManager.openEncounter(new Encounter(setupPatient(), ambulatory));
+		int readLock = encounter.getLock();
+		encounterBrowserManager.cancelEncounter(encounter, "opened in error");
+		entityManager.flush();
+		entityManager.clear();
+		Encounter stale = encounterIoOperationRepository.findById(encounter.getId()).orElseThrow();
+		stale.setLock(readLock);
+		entityManager.detach(stale);
+
+		// then:
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(stale, "opened in error")).isInstanceOf(OHDataLockFailureException.class);
+	}
+
+	@Test
+	void cancelEncounter_shouldFail_whenTheEncounterDoesNotExist() throws Exception {
+		// given:
+		Encounter missing = new Encounter(setupPatient(), ambulatory);
+		missing.setId(-1);
+
+		// then:
+		assertThatThrownBy(() -> encounterBrowserManager.cancelEncounter(missing, "opened in error")).isInstanceOf(OHDataValidationException.class);
 	}
 
 	private Patient setupPatient() throws Exception {
