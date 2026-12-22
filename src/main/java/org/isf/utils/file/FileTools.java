@@ -25,11 +25,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.text.ParseException;
+import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +38,7 @@ import java.util.Scanner;
 import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.isf.generaldata.MessageBundle;
@@ -55,14 +57,6 @@ public class FileTools {
 	private static final Logger LOGGER = LoggerFactory.getLogger(FileTools.class);
 
 	private static final String[] BINARY_UNITS = { "B", "M", "G" }; // Byte, Megabyte, Gigabyte
-
-	// TODO: consider more specific versions of \d that do "some" validation
-	// DAY: (0[1-9]|[12][0-9]|3[01])
-	// MONTH: (0[1-9]|1[012])
-	// YEAR: (2\d\d\d)
-
-	// HOUR: (0[0-9]|1[0-9]|2[0-3])
-	// MIN: ([0-5][0-9])
 
 	private static final String[][] dateTimeFormats = {
 			{ "yyyy-MM-dd_HHmmss", "(?<![0-9])(\\d{4}-\\d{2}-\\d{2}_\\d{6})(?![0-9])" },
@@ -93,6 +87,9 @@ public class FileTools {
 			{ "dd/MM/yy HHmm", "(?<![0-9])(\\d{2}/\\d{2}/\\d{2} \\d{4})(?![0-9])" },
 			{ "dd/MM/yy", "(?<![0-9])(\\d{2}/\\d{2}/\\d{2})(?![0-9])" },
 	};
+
+	private static final Pattern filenameDatePattern = Pattern.compile(Arrays.stream(dateTimeFormats)
+			.map(format -> format[1]).collect(Collectors.joining("|")));
 
 	private FileTools() {
 	}
@@ -136,8 +133,10 @@ public class FileTools {
 	 * - yyyy-MM-dd HHmm -> "2020-10-09 0123"<br>
 	 * - yyyy-MM-dd_HHmm -> "2020-10-09_0123" <br>
 	 *
+	 * Invalid dates and times are skipped. A shorter match inside a longer date/time candidate is not used as a fallback.
+	 *
 	 * @param formattedString
-	 * @return the list of retrieved date (first null)
+	 * @return a list containing the first valid date in format priority order, or an empty list if none is found
 	 */
 	public static List<Date> getTimestampFromName(String formattedString) {
 		List<Date> datesFound = new ArrayList<>(1);
@@ -148,21 +147,22 @@ public class FileTools {
 		if (null == formattedString || StringUtils.isEmpty(formattedString)) {
 			return datesFound;
 		}
+		Matcher matcher = filenameDatePattern.matcher(formattedString);
 		for (String[] dateTimeFormat : dateTimeFormats) {
-			String format = dateTimeFormat[0];
-			String regex = dateTimeFormat[1];
-
-			SimpleDateFormat sdf = new SimpleDateFormat(format);
-			try {
-				Pattern pattern = Pattern.compile(regex);
-				Matcher matcher = pattern.matcher(formattedString);
-				if (matcher.find()) {
-					// only return the longest match
-					datesFound.add(sdf.parse(matcher.group(1)));
+			SimpleDateFormat sdf = new SimpleDateFormat(dateTimeFormat[0]);
+			sdf.setLenient(false);
+			matcher.reset();
+			while (matcher.find()) {
+				String candidate = matcher.group();
+				if (!candidate.matches(dateTimeFormat[1])) {
+					continue;
+				}
+				ParsePosition position = new ParsePosition(0);
+				Date parsed = sdf.parse(candidate, position);
+				if (parsed != null && position.getIndex() == candidate.length()) {
+					datesFound.add(parsed);
 					return datesFound;
 				}
-			} catch (ParseException e) {
-				LOGGER.error("ParseException (no date patterns found) in '{}'", formattedString);
 			}
 		}
 		return datesFound;
