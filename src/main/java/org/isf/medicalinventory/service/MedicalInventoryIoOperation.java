@@ -30,6 +30,8 @@ import org.isf.medicalinventory.model.InventoryType;
 import org.isf.medicalinventory.model.MedicalInventory;
 import org.isf.utils.db.TranslateOHServiceException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.pagination.PageInfo;
+import org.isf.utils.pagination.PagedResponse;
 import org.isf.ward.model.Ward;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -156,16 +158,26 @@ public class MedicalInventoryIoOperation {
 	 * @param type - the {@link MedicalInventory} type.
 	 * @param page - the page number.
 	 * @param size - the page size.
-	 * @return the list of {@link MedicalInventory}s. It could be {@code empty}.
+	 * @return a {@link PagedResponse} object that contains the {@link MedicalInventory}s. It could be {@code empty}.
 	 * @throws OHServiceException
 	 */
-	public Page<MedicalInventory> getMedicalInventoryByParamsPageable(LocalDateTime dateFrom, LocalDateTime dateTo, String status, String type, int page,
-		int size) throws OHServiceException {
+	public PagedResponse<MedicalInventory> getMedicalInventoryByParamsPageable(LocalDateTime dateFrom, LocalDateTime dateTo, String status, String type,
+		int page, int size) throws OHServiceException {
 		Pageable pageable = PageRequest.of(page, size);
+		Page<MedicalInventory> inventories;
 		if (status == null) {
-			return repository.findInventoryBetweenDatesAndTypePageable(dateFrom, dateTo, type, pageable);
+			inventories = repository.findInventoryBetweenDatesAndTypePageable(dateFrom, dateTo, type, pageable);
+		} else {
+			inventories = repository.findInventoryBetweenDatesStatusAndTypePageable(dateFrom, dateTo, status, type, pageable);
 		}
-		return repository.findInventoryBetweenDatesStatusAndTypePageable(dateFrom, dateTo, status, type, pageable);
+		return setPaginationData(inventories);
+	}
+
+	PagedResponse<MedicalInventory> setPaginationData(Page<MedicalInventory> pages) {
+		PagedResponse<MedicalInventory> data = new PagedResponse<>();
+		data.setData(pages.getContent());
+		data.setPageInfo(PageInfo.from(pages));
+		return data;
 	}
 
 	/**

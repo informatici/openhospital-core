@@ -32,7 +32,7 @@ import org.isf.utils.exception.OHDataIntegrityViolationException;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
-import org.springframework.data.domain.Page;
+import org.isf.utils.pagination.PagedResponse;
 import org.springframework.stereotype.Component;
 
 /**
@@ -86,10 +86,10 @@ public class MedicalBrowsingManager {
 	 *
 	 * @param page the page number.
 	 * @param size the page size.
-	 * @return the list of {@link Medical}s pageable. It could be {@code empty}.
+	 * @return a {@link PagedResponse} object that contains the {@link Medical}s. It could be {@code empty}.
 	 * @throws OHServiceException
 	 */
-	public Page<Medical> getMedicalsPageable(int page, int size) throws OHServiceException {
+	public PagedResponse<Medical> getMedicalsPageable(int page, int size) throws OHServiceException {
 		return ioOperations.getMedicalsPageable(page, size);
 	}
 

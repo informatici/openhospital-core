@@ -23,6 +23,7 @@ package org.isf.medicals.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.isf.OHCoreTestCase;
@@ -44,6 +45,7 @@ import org.isf.supplier.TestSupplier;
 import org.isf.supplier.model.Supplier;
 import org.isf.supplier.service.SupplierIoOperationRepository;
 import org.isf.utils.exception.OHException;
+import org.isf.utils.pagination.PagedResponse;
 import org.isf.ward.TestWard;
 import org.isf.ward.model.Ward;
 import org.isf.ward.service.WardIoOperationRepository;
@@ -309,6 +311,52 @@ class MedicalsIoOperationsTest extends OHCoreTestCase {
 		Movement foundMovement = movementIoOperationRepository.findById(code).orElse(null);
 		assertThat(foundMovement).isNotNull();
 		assertThat(medicalsIoOperations.isMedicalReferencedInStockMovement(foundMovement.getMedical().getCode())).isTrue();
+	}
+
+	@Test
+	void getMedicalsPageable_shouldReturnRequestedPageAndPageInfo() throws Exception {
+		MedicalType medicalType = testMedicalType.setup(false);
+		medicalTypeIoOperationRepository.saveAndFlush(medicalType);
+		List<Integer> codes = new ArrayList<>();
+		for (int i = 0; i < 3; i++) {
+			Medical medical = testMedical.setup(medicalType, false);
+			medical.setProdCode("TP" + i);
+			medical.setDescription("TestDescription" + i);
+			codes.add(medicalsIoOperationRepository.saveAndFlush(medical).getCode());
+		}
+
+		PagedResponse<Medical> page0 = medicalsIoOperations.getMedicalsPageable(0, 2);
+		PagedResponse<Medical> page1 = medicalsIoOperations.getMedicalsPageable(1, 2);
+
+		assertThat(page0.getData()).hasSize(2);
+		assertThat(page1.getData()).hasSize(1);
+		assertThat(page0.getPageInfo().getPage()).isZero();
+		assertThat(page0.getPageInfo().getSize()).isEqualTo(2);
+		assertThat(page0.getPageInfo().getNbOfElements()).isEqualTo(2);
+		assertThat(page0.getPageInfo().getTotalNbOfElements()).isEqualTo(3);
+		assertThat(page0.getPageInfo().getTotalPages()).isEqualTo(2);
+		assertThat(page0.getPageInfo().isHasPreviousPage()).isFalse();
+		assertThat(page0.getPageInfo().isHasNextPage()).isTrue();
+		assertThat(page1.getPageInfo().getNbOfElements()).isEqualTo(1);
+		assertThat(page1.getPageInfo().isHasPreviousPage()).isTrue();
+		assertThat(page1.getPageInfo().isHasNextPage()).isFalse();
+
+		// every saved medical appears once across the pages; the query has no ORDER BY, so the order is not asserted
+		List<Integer> pagedCodes = new ArrayList<>();
+		page0.getData().forEach(medical -> pagedCodes.add(medical.getCode()));
+		page1.getData().forEach(medical -> pagedCodes.add(medical.getCode()));
+		assertThat(pagedCodes).containsExactlyInAnyOrderElementsOf(codes);
+	}
+
+	@Test
+	void getMedicalsPageable_shouldReturnEmptyPageAndTotals_whenPageIsPastTheEnd() throws Exception {
+		setupTestMedical(false);
+
+		PagedResponse<Medical> beyond = medicalsIoOperations.getMedicalsPageable(5, 2);
+
+		assertThat(beyond.getData()).isEmpty();
+		assertThat(beyond.getPageInfo().getTotalNbOfElements()).isEqualTo(1);
+		assertThat(beyond.getPageInfo().isHasNextPage()).isFalse();
 	}
 
 	private int setupTestMedical(boolean usingSet) throws OHException {
