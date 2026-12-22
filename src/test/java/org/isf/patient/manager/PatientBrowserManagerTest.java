@@ -19,18 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
-package org.isf.patient;
+package org.isf.patient.manager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.isf.utils.pii.PersonallyIdentifiableInformation.ANONYMIZED_TEXT;
 
-import java.io.File;
-import java.io.IOException;
 import java.lang.reflect.Field;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Calendar;
@@ -52,13 +48,10 @@ import org.isf.exatype.TestExamType;
 import org.isf.exatype.model.ExamType;
 import org.isf.exatype.service.ExamTypeIoOperationRepository;
 import org.isf.generaldata.GeneralData;
-import org.isf.generaldata.MessageBundle;
 import org.isf.lab.TestLaboratory;
 import org.isf.lab.model.Laboratory;
 import org.isf.lab.service.LabIoOperationRepository;
-import org.isf.opd.TestOpd;
-import org.isf.opd.model.Opd;
-import org.isf.patient.manager.PatientBrowserManager;
+import org.isf.patient.TestPatient;
 import org.isf.patient.model.Patient;
 import org.isf.patient.model.PatientNote;
 import org.isf.patient.model.PatientNote.Source;
@@ -74,22 +67,17 @@ import org.isf.sms.service.SmsIoOperationRepository;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
-import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.pagination.PagedResponse;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 
-class Tests extends OHCoreTestCase {
+class PatientBrowserManagerTest extends OHCoreTestCase {
 
 	private static final String SMS_NUMBER = "+39123456789";
 
 	private static TestPatient testPatient;
-	private static TestOpd testOpd;
 	private static TestPriceList testPriceList;
 	private static TestBill testBill;
 	private static TestExamType testExamType;
@@ -123,7 +111,6 @@ class Tests extends OHCoreTestCase {
 	static void setUpClass() {
 		GeneralData.PATIENTPHOTOSTORAGE = "DB";
 		testPatient = new TestPatient();
-		testOpd = new TestOpd();
 		testPriceList = new TestPriceList();
 		testBill = new TestBill();
 		testExamType = new TestExamType();
@@ -137,252 +124,14 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testPatientGets() throws Exception {
-		Integer code = setupTestPatient(false);
-		checkPatientIntoDb(code);
-	}
-
-	@Test
-	void testPatientSets() throws Exception {
-		Integer code = setupTestPatient(true);
-		checkPatientIntoDb(code);
-	}
-
-	@Test
-	void testIoGetPatients() throws Exception {
-		setupTestPatient(false);
-		List<Patient> patients = patientIoOperation.getPatients();
-		testPatient.check(patients.get(patients.size() - 1));
-	}
-	
-	@Test
-	void testIoGetPatientsPageable() throws Exception {
-		setupTestPatient(false); 
-		PagedResponse<Patient> patients = patientIoOperation.getPatientsPageable(createPageRequest());
-		testPatient.check(patients.getData().get(patients.getData().size() - 1)); 
-	}
-	 
-	private Pageable createPageRequest() {
-		return PageRequest.of(0, 10); // Page size 10
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLike() throws Exception {
-		setupTestPatient(false);
-		// Pay attention that query return with PAT_ID descendant
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(null);
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeFirstName() throws Exception {
-		// given:
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(foundPatient.getFirstName());
-
-		// then:
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeMiddleOfFirstName() throws Exception {
-		// given:
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(
-				foundPatient.getFirstName().substring(1, foundPatient.getFirstName().length() - 2));
-
-		// then:
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeSecondName() throws Exception {
-		// given:
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(foundPatient.getSecondName());
-
-		// then:
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeNote() throws Exception {
-		// given:
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(foundPatient.getSecondName());
-
-		// then:
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeTaxCode() throws Exception {
-		// given:
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike(foundPatient.getTaxCode());
-
-		// then:
-		testPatient.check(patients.get(0));
-	}
-
-	@Test
-	void testIoGetPatientsByOneOfFieldsLikeNotExistingStringShouldNotFindAnything() throws Exception {
-		setupTestPatient(false);
-		List<Patient> patients = patientIoOperation.getPatientsByOneOfFieldsLike("dupa");
-		assertThat(patients).isEmpty();
-	}
-
-	@Test
-	void testIoGetPatientFromName() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-		Patient patient = patientIoOperation.getPatient(foundPatient.getName());
-		assertThat(patient.getName()).isEqualTo(foundPatient.getName());
-	}
-
-	@Test
-	void testIoGetPatientFromNameDoesNotExist() throws Exception {
-		assertThat(patientIoOperation.getPatient("someUnusualNameThatWillNotBeFound")).isNull();
-	}
-
-	@Test
-	void testIoGetPatientFromCode() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-		Patient patient = patientIoOperation.getPatient(code);
-		assertThat(patient.getName()).isEqualTo(foundPatient.getName());
-	}
-
-	@Test
-	void testIoGetPatientFromCodeDoesNotExist() throws Exception {
-		assertThat(patientIoOperation.getPatient(-987654321)).isNull();
-	}
-
-	@Test
-	void testIoGetPatientAll() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-		Patient patient = patientIoOperation.getPatientAll(code);
-		assertThat(patient.getName()).isEqualTo(foundPatient.getName());
-	}
-
-	@Test
-	void testIoGetPatientsByParams() throws Exception {
-		setupTestPatient(false);
-		Map<String, Object> params = new HashMap<>();
-		params.put("firstName", "TestFirstName");
-		params.put("birthDate", LocalDateTime.of(1984, Calendar.AUGUST, 14, 0, 0, 0));
-		params.put("address", "TestAddress");
-		List<Patient> patients = patientIoOperation.getPatients(params);
-		assertThat(patients).isNotEmpty();
-	}
-
-	@Test
-	void testIoSaveNewPatient() throws Exception {
-		Patient patient = testPatient.setup(true);
-		assertThat(patientIoOperation.savePatient(patient)).isNotNull();
-	}
-
-	@Test
-	void testIoUpdatePatient() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient patient = patientIoOperation.getPatient(code);
-		patient.setFirstName("someNewFirstName");
-		Patient updatedPatient = patientIoOperation.updatePatient(patient);
-		assertThat(updatedPatient.getFirstName()).isEqualTo(patient.getFirstName());
-	}
-
-	@Test
-	void testIoDeletePatient() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient patient = patientIoOperation.getPatient(code);
-		patientIoOperation.deletePatient(patient);
-		Patient deletedPatient = patientIoOperation.getPatient(patient.getName());
-		assertThat(deletedPatient).isNull();
-	}
-
-	@Test
-	void testDeletePatientStampsDeletedDate() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient patient = patientIoOperation.getPatient(code);
-		assertThat(patient.getDeletedDate()).isNull();
-
-		patientIoOperation.deletePatient(patient);
-
-		Patient deleted = patientIoOperationRepository.findById(code).orElse(null);
-		assertThat(deleted).isNotNull();
-		assertThat(deleted.getDeleted()).isEqualTo('Y');
-		assertThat(deleted.getDeletedDate()).isNotNull();
-	}
-
-	@Test
-	void testIoIsPatientPresent() throws Exception {
-		Integer code = setupTestPatient(false);
-		Patient foundPatient = patientIoOperation.getPatient(code);
-		boolean result = patientIoOperation.isPatientPresentByName(foundPatient.getName());
-		assertThat(result).isTrue();
-	}
-
-	@Test
-	void testIoGetNextPatientCode() throws Exception {
-		Integer code = setupTestPatient(false);
-		Integer max = patientIoOperation.getNextPatientCode();
-		assertThat((code + 1)).isEqualTo(max);
-	}
-
-	@Test
-	void testIoIsCodePresent() throws Exception {
-		Integer code = setupTestPatient(false);
-		assertThat(patientIoOperation.isCodePresent(code)).isTrue();
-		assertThat(patientIoOperation.isCodePresent(-987)).isFalse();
-	}
-
-	@Test
-	void testCountAllActivePatients() throws Exception {
-		assertThat(patientIoOperation.countAllActivePatients()).isZero();
-		setupTestPatient(true);
-		assertThat(patientIoOperation.countAllActivePatients()).isOne();
-	}
-
-	@Test
-	void testMergePatientHistory() throws Exception {
-		// given:
-		Patient mergedPatient = testPatient.setup(false);
-		Patient obsoletePatient = testPatient.setup(false);
-		patientIoOperationRepository.saveAndFlush(mergedPatient);
-		patientIoOperationRepository.saveAndFlush(obsoletePatient);
-
-		// when:
-		patientIoOperation.mergePatientHistory(mergedPatient, obsoletePatient);
-
-		// then:
-		assertThatObsoletePatientWasDeletedAndMergedIsTheActiveOne(mergedPatient, obsoletePatient);
-	}
-
-	@Test
-	void testMgrGetPatients() throws Exception {
+	void getPatient_shouldReturnSavedPatient() throws Exception {
 		setupTestPatient(false);
 		List<Patient> patients = patientBrowserManager.getPatient();
 		testPatient.check(patients.get(patients.size() - 1));
 	}
 
 	@Test
-	void testMgrGetPatientsPageable() throws Exception {
+	void getPatientsPageable_shouldSplitFifteenPatientsIntoPagesOfTenAndFive() throws Exception {
 		for (int idx = 0; idx < 15; idx++) {
 			setupTestPatient(false);
 		}
@@ -398,7 +147,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByParams() throws Exception {
+	void getPatients_shouldFindPatient_whenFirstNameBirthDateAndAddressMatch() throws Exception {
 		setupTestPatient(false);
 		Map<String, Object> params = new HashMap<>();
 		params.put("firstName", "TestFirstName");
@@ -409,7 +158,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLike() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldReturnSavedPatient_whenKeywordIsNull() throws Exception {
 		setupTestPatient(false);
 		// Pay attention that query return with PAT_ID descendant
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike(null);
@@ -417,7 +166,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeFirstName() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldFindPatient_whenKeywordIsFirstName() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike(foundPatient.getFirstName());
@@ -425,7 +174,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeMiddleOfFirstName() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldFindPatient_whenKeywordIsPartOfFirstName() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 
@@ -435,7 +184,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeSecondName() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldFindPatient_whenKeywordIsSecondName() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike(foundPatient.getSecondName());
@@ -443,7 +192,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeNote() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldFindPatient_whenKeywordIsSecondNameAndNoteIsNull() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike(foundPatient.getSecondName());
@@ -451,7 +200,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeTaxCode() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldFindPatient_whenKeywordIsTaxCode() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike(foundPatient.getTaxCode());
@@ -459,14 +208,14 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientsByOneOfFieldsLikeNotExistingStringShouldNotFindAnything() throws Exception {
+	void getPatientsByOneOfFieldsLike_shouldReturnEmpty_whenKeywordMatchesNoPatient() throws Exception {
 		setupTestPatient(false);
 		List<Patient> patients = patientBrowserManager.getPatientsByOneOfFieldsLike("dupa");
 		assertThat(patients).isEmpty();
 	}
 
 	@Test
-	void testMgrRetrievePatientProfilePhoto() throws Exception {
+	void retrievePatientProfilePhoto_shouldReturnProfilePhotoWithNullPhoto() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		PatientProfilePhoto patientProfilePhoto = patientBrowserManager.retrievePatientProfilePhoto(foundPatient);
@@ -475,7 +224,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientById() throws Exception {
+	void getPatientById_shouldReturnPatient_whenCodeExists() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		Patient patient = patientBrowserManager.getPatientById(code);
@@ -483,12 +232,12 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetPatientByIdDoesNotExist() throws Exception {
+	void getPatientById_shouldReturnNull_whenCodeDoesNotExist() throws Exception {
 		assertThat(patientBrowserManager.getPatientById(-987654321)).isNull();
 	}
 
 	@Test
-	void testMgrGetPatientAll() throws Exception {
+	void getPatientAll_shouldReturnPatient_whenCodeExists() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		Patient patient = patientBrowserManager.getPatientAll(code);
@@ -496,13 +245,13 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrSaveNewPatient() throws Exception {
+	void savePatient_shouldSaveNewPatient() throws Exception {
 		Patient patient = testPatient.setup(true);
 		assertThat(patientBrowserManager.savePatient(patient)).isNotNull();
 	}
 
 	@Test
-	void testMgrUpdatePatient() throws Exception {
+	void savePatient_shouldSaveNewFirstName() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient patient = patientIoOperation.getPatient(code);
 		patient.setFirstName("someNewFirstName");
@@ -512,7 +261,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrDeletePatient() throws Exception {
+	void deletePatient_shouldMakePatientNotFoundByName() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient patient = patientIoOperation.getPatient(code);
 		patientBrowserManager.deletePatient(patient);
@@ -521,7 +270,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrDeletePatientNotFound() throws Exception {
+	void deletePatient_shouldMakePatientNotFoundByName_whenPatientExists() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient patient = patientIoOperation.getPatient(code);
 		patientBrowserManager.deletePatient(patient);
@@ -530,26 +279,26 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrIsNamePresent() throws Exception {
+	void isNamePresent_shouldReturnTrue_whenNameExists() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		assertThat(patientBrowserManager.isNamePresent(foundPatient.getName())).isTrue();
 	}
 
 	@Test
-	void testMgrIsNamePresentNotFound() throws Exception {
+	void isNamePresent_shouldReturnFalse_whenNameDoesNotExist() throws Exception {
 		assertThat(patientBrowserManager.isNamePresent("someNameWeAreSureDoesNotExist")).isFalse();
 	}
 
 	@Test
-	void testMgrGetNextPatientCode() throws Exception {
+	void getNextPatientCode_shouldReturnMaxCodePlusOne() throws Exception {
 		Integer code = setupTestPatient(false);
 		Integer max = patientBrowserManager.getNextPatientCode();
 		assertThat((code + 1)).isEqualTo(max);
 	}
 
 	@Test
-	void testGetCities() throws  Exception {
+	void getCities_shouldReturnCityOfSavedPatient() throws  Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
 		List<String> cities = patientBrowserManager.getCities();
@@ -558,20 +307,20 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testGetCitiesNoneFound() throws  Exception {
+	void getCities_shouldReturnEmpty_whenNoPatientIsSaved() throws  Exception {
 		List<String> cities = patientBrowserManager.getCities();
 		assertThat(cities).isEmpty();
 	}
 
 	@Test
-	void testMgrGetMaritalList() throws Exception {
+	void getMaritalList_shouldReturnNonEmptyList() throws Exception {
 		resetHashMaps();
 		String[] maritalDescriptionList = patientBrowserManager.getMaritalList();
 		assertThat(maritalDescriptionList).isNotEmpty();
 	}
 
 	@Test
-	void testMgrGetMaritalTranslated() throws Exception {
+	void getMaritalTranslated_shouldReturnMatchingDescriptionOrUnknown() throws Exception {
 		resetHashMaps();
 		// TODO: if resource bundles are made avaiable in core then the values being compared will need to change
 		assertThat(patientBrowserManager.getMaritalTranslated(null)).isEqualTo("angal.patient.maritalstatusunknown.txt");
@@ -580,7 +329,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetMaritalKey() throws Exception {
+	void getMaritalKey_shouldReturnMatchingKeyOrUndefined() throws Exception {
 		resetHashMaps();
 		// TODO: if resource bundles are made avaiable in core then the values being compared will need to change
 		assertThat(patientBrowserManager.getMaritalKey(null)).isEqualTo("undefined");
@@ -589,14 +338,14 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetProfessionList() throws Exception {
+	void getProfessionList_shouldReturnNonEmptyList() throws Exception {
 		resetHashMaps();
 		String[] maritalDescriptionList = patientBrowserManager.getProfessionList();
 		assertThat(maritalDescriptionList).isNotEmpty();
 	}
 
 	@Test
-	void testMgrGetProfessionTranslated() throws Exception {
+	void getProfessionTranslated_shouldReturnMatchingDescriptionOrUnknown() throws Exception {
 		resetHashMaps();
 		// TODO: if resource bundles are made avaiable in core then the values being compared will need to change
 		assertThat(patientBrowserManager.getProfessionTranslated(null)).isEqualTo("angal.patient.profession.unknown.txt");
@@ -605,7 +354,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrGetProfessionKey() throws Exception {
+	void getProfessionKey_shouldReturnMatchingKeyOrUndefined() throws Exception {
 		resetHashMaps();
 		// TODO: if resource bundles are made avaiable in core then the values being compared will need to change
 		assertThat(patientBrowserManager.getProfessionKey(null)).isEqualTo("undefined");
@@ -614,7 +363,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationNoFirstName() {
+	void savePatient_shouldThrow_whenFirstNameIsEmpty() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -626,7 +375,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationNullFirstName() {
+	void savePatient_shouldThrow_whenFirstNameIsNull() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -638,7 +387,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationNoSecondName() {
+	void savePatient_shouldThrow_whenSecondNameIsEmpty() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -650,7 +399,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationNullSecondName() {
+	void savePatient_shouldThrow_whenSecondNameIsNull() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -662,7 +411,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationBirthDateNull() {
+	void savePatient_shouldThrow_whenBirthDateIsNull() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -674,7 +423,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationBirthDateTooFarInFuture() {
+	void savePatient_shouldThrow_whenBirthDateIsMoreThan200YearsAgo() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -686,7 +435,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationAgeLessThanZero() {
+	void savePatient_shouldThrow_whenBirthDateIsNullAndAgeIsNegative() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -699,7 +448,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationAgeToHigh() {
+	void savePatient_shouldThrow_whenBirthDateIsNullAndAgeIsOver200() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -712,7 +461,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testMgrPatientValidationSexEmpty() {
+	void savePatient_shouldThrow_whenSexIsBlank() {
 		assertThatThrownBy(() -> {
 			Patient patient = testPatient.setup(true);
 
@@ -724,157 +473,7 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
-	void testPatientOpdConstructor() throws Exception {
-		Opd opd = testOpd.setup(null, null, null, null, false);
-		Patient patient = new Patient(opd);
-
-		assertThat(patient.getSex()).isEqualTo('F');
-		assertThat(patient.getCode()).isNull();
-		assertThat(patient.getBirthDate()).isNull();
-
-		assertThat(patient.getDeleted()).isEqualTo('N');
-		patient.setDeleted('Y');
-		assertThat(patient.getDeleted()).isEqualTo('Y');
-	}
-
-	@Test
-	void testPatientConstructor() {
-		Patient patient = new Patient(99, "firstName", "secondName", "name", null, 99, " ", 'F', "address",
-				"city", "nextOfKin", "noPhone", "note", "motherName", ' ', "fatherName", ' ',
-				"bloodType", ' ', ' ', "personalCode", "maritalStatus", "profession");
-
-		assertThat(patient.getCode()).isEqualTo(99);
-		assertThat(patient.getSex()).isEqualTo('F');
-		assertThat(patient.getBirthDate()).isNull();
-
-		assertThat(patient.getLock()).isZero();
-		patient.setLock(99);
-		assertThat(patient.getLock()).isEqualTo(99);
-	}
-
-	@Test
-	void testPatientGetSearchString() throws Exception {
-		Patient patient = testPatient.setup(false);
-		patient.setCode(1);
-		assertThat(patient.getSearchString()).isEqualTo("1 testfirstname testsecondname testcity testaddress TestTelephone testtaxcode ");
-	}
-
-	@Test
-	void testPatientGetInformations() throws Exception {
-		Patient patient = testPatient.setup(false);
-		patient.setNote("someNote");
-		assertThat(patient.getInformations()).isEqualTo("TestCity - TestAddress - TestTelephone - someNote - TestTaxCode");
-	}
-
-	@Test
-	void testPatientEquals() throws Exception {
-		Patient patient = testPatient.setup(false);
-		assertThat(patient)
-				.isEqualTo(patient)
-				.isNotNull()
-				.isNotEqualTo("someString");
-		Patient patient2 = testPatient.setup(true);
-		patient.setCode(1);
-		patient.setCode(2);
-		assertThat(patient).isNotEqualTo(patient2);
-		patient2.setCode(patient.getCode());
-		assertThat(patient).isEqualTo(patient2);
-	}
-
-	@Test
-	void testPatientHashCode() throws Exception {
-		Patient patient = testPatient.setup(false);
-		patient.setCode(1);
-		// compute
-		int hashCode = patient.hashCode();
-		assertThat(hashCode).isEqualTo(23 * 133 + 1);
-		// check stored value
-		assertThat(patient.hashCode()).isEqualTo(hashCode);
-
-		Patient patent2 = testPatient.setup(true);
-		patent2.setCode(null);
-		assertThat(patent2.hashCode()).isEqualTo(23 * 133);
-	}
-
-	// This test requires access to the opencv java native library
-	@Disabled
-	@Test
-	void testPatientProfilePhoto() throws Exception {
-		Patient patient = testPatient.setup(true);
-		PatientProfilePhoto patientProfilePhoto = new PatientProfilePhoto();
-
-		File file = new File(getClass().getResource("patient.jpg").getFile());
-		byte[] bytes = Files.readAllBytes(file.toPath());
-		patientProfilePhoto.setPhoto(bytes);
-		assertThat(patientProfilePhoto.getPhotoAsImage()).isNotNull();
-
-		patientProfilePhoto.setPhoto(null);
-		assertThat(patientProfilePhoto.getPhoto()).isNull();
-
-		patientProfilePhoto.setPatient(patient);
-		assertThat(patientProfilePhoto.getPatient()).isEqualTo(patient);
-	}
-	
-	@Test
-	void testIoGetPatientsByCodes() throws Exception {
-		// given:
-		Integer firstcode = setupTestPatientWithPhoto(false);
-		Integer secondcode = setupTestPatient(false);
-		List<Integer> codes = List.of(firstcode, secondcode);
-
-		// when:
-		List<Patient> patients = patientIoOperation.getPatientByCodes(codes);
-
-		// then:
-		assertThat(patients).isNotNull();
-		assertThat(patients).isNotEmpty();
-		assertThat(patients.size()).isEqualTo(2);
-	}
-
-	private void resetHashMaps() throws Exception {
-		Field diuresisDescriptionHashMap = patientBrowserManager.getClass().getDeclaredField("maritalHashMap");
-		diuresisDescriptionHashMap.setAccessible(true);
-		diuresisDescriptionHashMap.set(patientBrowserManager, null);
-
-		Field bowelDescriptionHashMap = patientBrowserManager.getClass().getDeclaredField("professionHashMap");
-		bowelDescriptionHashMap.setAccessible(true);
-		bowelDescriptionHashMap.set(patientBrowserManager, null);
-	}
-
-	private void assertThatObsoletePatientWasDeletedAndMergedIsTheActiveOne(Patient mergedPatient, Patient obsoletePatient) throws OHException {
-		Patient mergedPatientResult = patientIoOperationRepository.findById(mergedPatient.getCode()).orElse(null);
-		assertThat(mergedPatientResult).isNotNull();
-		Patient obsoletePatientResult = patientIoOperationRepository.findById(obsoletePatient.getCode()).orElse(null);
-		assertThat(obsoletePatientResult).isNotNull();
-		assertThat(obsoletePatientResult.getDeleted()).isEqualTo('Y');
-		assertThat(mergedPatientResult.getDeleted()).isEqualTo('N');
-	}
-
-	@Test
-	void testMgrAnonymizePatient() throws Exception {
-		Integer code = setupTestPatient(false);
-		int birthYear = patientIoOperation.getPatient(code).getBirthDate().getYear();
-
-		Patient anonymized = patientBrowserManager.anonymizePatient(code);
-
-		assertThat(anonymized.isAnonymized()).isTrue();
-		assertThat(anonymized.getFirstName()).isEqualTo(ANONYMIZED_TEXT);
-		assertThat(anonymized.getSecondName()).isEqualTo(ANONYMIZED_TEXT);
-		assertThat(anonymized.getTaxCode()).isEqualTo(ANONYMIZED_TEXT);
-		assertThat(anonymized.getAddress()).isEqualTo(ANONYMIZED_TEXT);
-		assertThat(anonymized.getNextKin()).isEqualTo(ANONYMIZED_TEXT);
-		assertThat(anonymized.getMaritalStatus()).isEqualTo("unknown");
-		assertThat(anonymized.getProfession()).isEqualTo("unknown");
-		// only the birth year is kept, the exact day/month is dropped
-		assertThat(anonymized.getBirthDate()).isEqualTo(LocalDate.of(birthYear, 1, 1));
-		// the record itself is preserved (not logically deleted), only the identifying data is erased
-		Patient reloaded = patientIoOperation.getPatient(code);
-		assertThat(reloaded).isNotNull();
-		assertThat(reloaded.isAnonymized()).isTrue();
-	}
-
-	@Test
-	void testMgrGetPatientNotes() throws Exception {
+	void getPatientNotes_shouldListNonEmptyNotesOfPatient() throws Exception {
 		Patient patient = testPatient.setup(false);
 		patient.setNote("Patient note");
 		Patient otherPatient = testPatient.setup(false);
@@ -896,26 +495,54 @@ class Tests extends OHCoreTestCase {
 				.containsExactly(tuple(Source.PATIENT, patient.getCode(), "Patient note"), tuple(Source.LABORATORY, laboratory.getCode(), "Laboratory note"));
 	}
 
+
 	@Test
-	void testNotesProvidersAreRegistered() {
+	void getPatientNotes_shouldUseAllNotesProviders() {
 		assertThat(patientNotesProviders).hasSize(9);
 	}
 
+
 	@Test
-	void testMgrGetPatientNotesUnknownPatientThrows() {
+	void getPatientNotes_shouldThrow_whenPatientDoesNotExist() {
 		assertThatThrownBy(() -> patientBrowserManager.getPatientNotes(-1)).isInstanceOf(OHServiceException.class);
 	}
 
+
 	@Test
-	void testMgrAnonymizePatientAlreadyAnonymizedThrows() throws Exception {
+	void anonymizePatient_shouldEraseIdentifyingDataAndKeepRecord() throws Exception {
+		Integer code = setupTestPatient(false);
+		int birthYear = patientIoOperation.getPatient(code).getBirthDate().getYear();
+
+		Patient anonymized = patientBrowserManager.anonymizePatient(code);
+
+		assertThat(anonymized.isAnonymized()).isTrue();
+		assertThat(anonymized.getFirstName()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getSecondName()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getTaxCode()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getAddress()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getNextKin()).isEqualTo(ANONYMIZED_TEXT);
+		assertThat(anonymized.getMaritalStatus()).isEqualTo("unknown");
+		assertThat(anonymized.getProfession()).isEqualTo("unknown");
+		// only the birth year is kept, the exact day/month is dropped
+		assertThat(anonymized.getBirthDate()).isEqualTo(LocalDate.of(birthYear, 1, 1));
+		// the record itself is preserved (not logically deleted), only the identifying data is erased
+		Patient reloaded = patientIoOperation.getPatient(code);
+		assertThat(reloaded).isNotNull();
+		assertThat(reloaded.isAnonymized()).isTrue();
+	}
+
+
+	@Test
+	void anonymizePatient_shouldThrow_whenPatientIsAlreadyAnonymized() throws Exception {
 		Integer code = setupTestPatient(false);
 		patientBrowserManager.anonymizePatient(code);
 
 		assertThatThrownBy(() -> patientBrowserManager.anonymizePatient(code)).isInstanceOf(OHServiceException.class);
 	}
 
+
 	@Test
-	void testMgrAnonymizePatientLinkedData() throws Exception {
+	void anonymizePatient_shouldAnonymizeCopiesInLinkedRecordsOfPatientOnly() throws Exception {
 		Patient patient = testPatient.setup(false);
 		Patient otherPatient = testPatient.setup(false);
 		patientIoOperationRepository.saveAndFlush(patient);
@@ -958,8 +585,9 @@ class Tests extends OHCoreTestCase {
 		assertThat(smsIoOperationRepository.findById(otherPatientSms.getSmsId()).orElseThrow().getSmsNumber()).isEqualTo(SMS_NUMBER);
 	}
 
+
 	@Test
-	void testMgrSavePatientAnonymizedPersonalDataChangeThrows() throws Exception {
+	void savePatient_shouldThrow_whenPersonalDataOfAnonymizedPatientChanges() throws Exception {
 		Integer code = setupTestPatient(false);
 		patientBrowserManager.anonymizePatient(code);
 		Patient patient = patientBrowserManager.getPatientById(code);
@@ -971,8 +599,9 @@ class Tests extends OHCoreTestCase {
 		assertThat(patientBrowserManager.getPatientById(code).getProfession()).isEqualTo("unknown");
 	}
 
+
 	@Test
-	void testMgrSavePatientAnonymizedKeepsTheFlag() throws Exception {
+	void savePatient_shouldKeepAnonymizedData_whenPatientIsAnonymized() throws Exception {
 		Integer code = setupTestPatient(false);
 		patientBrowserManager.anonymizePatient(code);
 		Patient patient = patientBrowserManager.getPatientById(code);
@@ -996,25 +625,20 @@ class Tests extends OHCoreTestCase {
 		assertThat(saved.getNextKin()).isEqualTo(ANONYMIZED_TEXT);
 	}
 
-	@Test
-	void testMgrMergePatientAnonymizedThrows() throws Exception {
-		Integer code = setupTestPatient(false);
-		Integer otherCode = setupTestPatient(false);
-		patientBrowserManager.anonymizePatient(otherCode);
-		Patient patient = patientBrowserManager.getPatientById(code);
-		Patient anonymized = patientBrowserManager.getPatientById(otherCode);
-
-		String anonymizedMessage = MessageBundle.getMessage("angal.admission.cannotmergeanonymizedpatients.msg");
-		Throwable thrown = catchThrowable(() -> patientBrowserManager.mergePatient(patient, anonymized));
-
-		assertThat(thrown).isInstanceOf(OHDataValidationException.class);
-		assertThat(((OHDataValidationException) thrown).getMessages()).extracting(OHExceptionMessage::getMessage).contains(anonymizedMessage);
-		assertThat(patientBrowserManager.getPatientById(otherCode)).isNotNull();
-	}
 
 	private static Sms reminder(Patient patient, String module, LocalDateTime sent) {
 		String patientCode = String.valueOf(patient.getCode());
 		return new Sms(0, LocalDateTime.now(), LocalDateTime.now().plusDays(1), SMS_NUMBER, "Reminder", sent, "admin", module, patientCode);
+	}
+
+	private void resetHashMaps() throws Exception {
+		Field diuresisDescriptionHashMap = patientBrowserManager.getClass().getDeclaredField("maritalHashMap");
+		diuresisDescriptionHashMap.setAccessible(true);
+		diuresisDescriptionHashMap.set(patientBrowserManager, null);
+
+		Field bowelDescriptionHashMap = patientBrowserManager.getClass().getDeclaredField("professionHashMap");
+		bowelDescriptionHashMap.setAccessible(true);
+		bowelDescriptionHashMap.set(patientBrowserManager, null);
 	}
 
 	private Integer setupTestPatient(boolean usingSet) throws OHException {
@@ -1022,21 +646,5 @@ class Tests extends OHCoreTestCase {
 		patientIoOperationRepository.saveAndFlush(patient);
 		return patient.getCode();
 	}
-	
-	private Integer setupTestPatientWithPhoto(boolean usingSet) throws OHException, IOException {
-		Patient patient = testPatient.setup(usingSet);
-		PatientProfilePhoto patientProfilePhoto = new PatientProfilePhoto();
 
-		File file = new File(getClass().getResource("patient.jpg").getFile());
-		byte[] bytes = Files.readAllBytes(file.toPath());
-		patientProfilePhoto.setPhoto(bytes);
-		patient.setPatientProfilePhoto(patientProfilePhoto);
-		patientIoOperationRepository.saveAndFlush(patient);
-		return patient.getCode();
-	}
-
-	private void checkPatientIntoDb(Integer code) throws OHServiceException {
-		Patient foundPatient = patientIoOperation.getPatient(code);
-		testPatient.check(foundPatient);
-	}
 }
