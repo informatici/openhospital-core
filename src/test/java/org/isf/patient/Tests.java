@@ -269,6 +269,17 @@ class Tests extends OHCoreTestCase {
 	}
 
 	@Test
+	void testIoGetPatientFromExistingCode() throws Exception {
+		Integer code = setupTestPatient(false);
+		Patient foundPatient = patientIoOperation.getPatient(code);
+		List<Patient> patient = patientIoOperation.getPatientByIdentifier("TestIdentifier");
+		assertThat(patient.get(0).getName()).isEqualTo(foundPatient.getName());
+		assertThat(patient.get(0).getIdentifier()).isEqualTo(foundPatient.getIdentifier());
+		assertThat(patient.get(0).getCode()).isEqualTo(foundPatient.getCode());
+		assertThat(true).isEqualTo(patientIoOperation.isPatientIdentifierPresent("TestIdentifier"));
+	}
+
+	@Test
 	void testIoGetPatientFromCodeDoesNotExist() throws Exception {
 		assertThat(patientIoOperation.getPatient(-987654321)).isNull();
 	}
