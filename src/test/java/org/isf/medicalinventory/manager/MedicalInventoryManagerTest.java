@@ -72,6 +72,7 @@ import org.isf.supplier.service.SupplierIoOperationRepository;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.pagination.PagedResponse;
 import org.isf.utils.time.TimeTools;
 import org.isf.ward.TestWard;
 import org.isf.ward.model.Ward;
@@ -83,7 +84,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
 
 class MedicalInventoryManagerTest extends OHCoreTestCase {
 
@@ -352,12 +352,15 @@ class MedicalInventoryManagerTest extends OHCoreTestCase {
 		inventory.setStatus(status);
 		MedicalInventory secondMedicalInventory = medIvnIoOperationRepository.saveAndFlush(inventory);
 		assertThat(secondMedicalInventory).isNotNull();
-		Page<MedicalInventory> medicalinventories = medicalInventoryManager.getMedicalInventoryByParamsPageable(
+		PagedResponse<MedicalInventory> medicalinventories = medicalInventoryManager.getMedicalInventoryByParamsPageable(
 			secondMedicalInventory.getInventoryDate().minusDays(2), secondMedicalInventory.getInventoryDate().plusDays(2), status,
 			secondMedicalInventory.getInventoryType(), 0, 10);
-		assertThat(medicalinventories).hasSize(1);
-		assertThat(medicalinventories.getContent().get(0).getStatus()).isEqualTo(secondMedicalInventory.getStatus());
-		assertThat(medicalinventories.getContent().get(0).getWardCode()).isEqualTo(secondMedicalInventory.getWardCode());
+		assertThat(medicalinventories.getData()).hasSize(1);
+		assertThat(medicalinventories.getData().get(0).getStatus()).isEqualTo(secondMedicalInventory.getStatus());
+		assertThat(medicalinventories.getData().get(0).getWardCode()).isEqualTo(secondMedicalInventory.getWardCode());
+		assertThat(medicalinventories.getPageInfo().getTotalNbOfElements()).isEqualTo(1);
+		assertThat(medicalinventories.getPageInfo().getTotalPages()).isEqualTo(1);
+		assertThat(medicalinventories.getPageInfo().isHasNextPage()).isFalse();
 	}
 
 	@Test
@@ -374,12 +377,15 @@ class MedicalInventoryManagerTest extends OHCoreTestCase {
 		inventory.setStatus(status);
 		MedicalInventory secondMedicalInventory = medIvnIoOperationRepository.saveAndFlush(inventory);
 		assertThat(secondMedicalInventory).isNotNull();
-		Page<MedicalInventory> medicalinventories = medicalInventoryManager.getMedicalInventoryByParamsPageable(
+		PagedResponse<MedicalInventory> medicalinventories = medicalInventoryManager.getMedicalInventoryByParamsPageable(
 			secondMedicalInventory.getInventoryDate().minusDays(2), secondMedicalInventory.getInventoryDate().plusDays(2), null,
 			secondMedicalInventory.getInventoryType(), 0, 10);
-		assertThat(medicalinventories).hasSize(2);
-		assertThat(medicalinventories.getContent().get(0).getStatus()).containsAnyOf(firstMedicalInventory.getStatus(), status);
-		assertThat(medicalinventories.getContent().get(0).getWardCode()).containsAnyOf(firstMedicalInventory.getWardCode(), wardCode);
+		assertThat(medicalinventories.getData()).hasSize(2);
+		assertThat(medicalinventories.getData().get(0).getStatus()).containsAnyOf(firstMedicalInventory.getStatus(), status);
+		assertThat(medicalinventories.getData().get(0).getWardCode()).containsAnyOf(firstMedicalInventory.getWardCode(), wardCode);
+		assertThat(medicalinventories.getPageInfo().getTotalNbOfElements()).isEqualTo(2);
+		assertThat(medicalinventories.getPageInfo().getTotalPages()).isEqualTo(1);
+		assertThat(medicalinventories.getPageInfo().isHasNextPage()).isFalse();
 	}
 
 	private int setupTestMedicalInventory() throws OHException, OHServiceException {
