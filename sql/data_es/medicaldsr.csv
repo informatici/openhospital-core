@@ -15,7 +15,7 @@
 15;L;Sulfato de Sodio 500 g
 16;L;Nitrato de Sodio 25 g
 17;L;Ácido Sulfosalicílico 500 g
-18;L;Ácido Sulfúrico Concentrado 500 g
+18;L;Ácido Sulfúrico Concentrado 1 l
 19;L;Xileno 2,5 l
 20;L;Fluoruro de Sodio
 21;L;Oxalato de Potasio
@@ -37,17 +37,17 @@
 37;K;Embarazo (HGG Látex) 50 Tests
 38;K;RPR 125mm x 75mm
 39;K;RPR ( VDRL Carbón ) Antígeno 5ml
-40;D;Adrenalina 1 mg/ml, 10 ml Ampolla
+40;D;Adrenalina 1 mg/ml, 1 ml Ampolla
 41;D;Aminofilina 25 mg/ml, 10 ml Ampolla
 42;D;Anfotericina B 50 mg Frasco
 43;D;Ampicilina 500 mg Frasco
 44;D;Atropina 1 mg/ml 1ml Ampolla
 45;D;Penicilina Benzatina 2,4 MIU Frasco
-46;D;Penicilina Benzatina 1 MIU Frasco
-47;D;Penicilina Benzatina 5 MIU Frasco
+46;D;Bencilpenicilina 1 MIU Frasco
+47;D;Bencilpenicilina 5 MIU Frasco
 48;D;Cloranfenicol 1 g  Frasco
-49;D;Cloroquina 400 mg Base/ml 5 ml Frasco
-50;D;Clorpromazina 25 mg/ml/2 ml Frasco
+49;D;Cloroquina 40 mg Base/ml 5 ml Ampolla
+50;D;Clorpromazina 25 mg/ml/2 ml Ampolla
 51;D;Cloxacilina 500 mg Frasco
 52;D;Ciclofosfamida 200 mg Frasco
 53;D;Ciclofosfamida 500 mg Frasco
@@ -79,7 +79,7 @@
 79;D;Morfina 15 mg/ml 1ml Ampolla
 80;D;Oxitocina 10 IU/ml 1ml Ampolla
 81;D;Petidina 100mg/ml 2ml Ampolla
-82;D;Petidina 500mg/ml 2ml Ampolla
+82;D;Petidina 50mg/ml 1ml Ampolla
 83;D;Fenobarbital 100mg/ml 2ml Ampolla
 84;D;Phytomenadione 10mg/ml 1ml Ampolla
 85;D;Phytomenadione 1 mg/ml 1ml Ampolla
@@ -120,7 +120,7 @@
 120;D;Cloroquina sin recubrimiento 150 mg Pastillas
 121;D;Cloroquina recubierta 150 mg Pastillas
 122;K;UREA Calorimétrica 300 Tests
-123;D;Clorofenimina 40 mg Pastillas
+123;D;Clorofenimina 4 mg Pastillas
 124;D;Clorpromazina 100mg Pastillas
 125;D;Clorpromazina 25mg Pastillas
 126;D;Cimetidina 200mg Pastillas
@@ -170,7 +170,7 @@
 170;D;Espironolactona 25 mg Pastillas
 171;D;Tolbutamida 500 mg Pastillas
 172;D;Vitamina A 200.000 UI Cápsulas
-173;D;Complejo de Vitamina B Cápsulas
+173;D;Complejo de Vitamina B Pastillas
 174;D;Sal para Rehidratación Oral (ORS)
 175;D;Paracetamol 120mg /5ml Jarabe
 176;D;Paracetamol 120mg /5ml 100 ml
@@ -180,7 +180,7 @@
 180;D;Clorhexidina / Cetrimida 1,5/15% 5 l
 181;D;Violeta de Genciana 25 g en Pote
 182;D;Peróxido de Hidrógeno 6% 250 ml
-183;D;Solución de Yoduro 2% 500 ml
+183;D;Solución de Yodo 2% 500 ml
 184;D;Solución de Hipoclorito de Sodio 0,75 l
 185;D;Detergente líquido perfumado 5 l
 186;D;Jabón azul en barra 550 g
@@ -188,12 +188,12 @@
 188;D;Jabón en Polvo para lavado de manos 5 Kg
 189;D;Solución de Hipoclorito de Sodio 5 l
 190;D;Betametasona 0,1% Ojos/Oídos/Nariz Gotas
-191;D;Betametasona 0,1% Neomicina 0.35 % ojos  Gotas
+191;D;Betametasona 0,1% Neomicina 0.35 % ojos  Gotas 7,5 ml
 192;D;Cloramfenicol 0,5% ojos Gotas 10 ml
-193;D;Cloramfenicol 1% ungüento para ojos  3,5 ml
-194;D;Gentamicina 0,3% Ojos/Oídos/Nariz Gotas 10 ml
+193;D;Cloramfenicol 1% ungüento para ojos  3,5 g
+194;D;Gentamicina 0,3% Ojos/Oídos Gotas 10 ml
 195;D;Hidrocortisona 1% Ojos Gotas 5 ml
-196;D;Tetraciclina ungüento para ojos 1% 3,5 mg
+196;D;Tetraciclina ungüento para ojos 1% 3,5 g
 197;D;Beclametasona 50 mcg Inhalador
 198;K;Tira de prueba Orina 3 parámetros 100 tests
 199;D;Solución de  Salbutamol para inhalaciones 5 ml
@@ -302,7 +302,7 @@
 302;S;Guantes Quirúrgicos Estériles 8
 303;S;Guantes Quirúrgicos Estériles 8,5
 304;S;Depresor de Lengua Desechable
-305;S;Bacinilla auto esterilizante de plástico
+305;S;Bacinilla de plástico esterilizable en autoclave
 306;S;Bacinilla Acero Inoxidable
 307;S;Saco para Cuerpos 70 x 215 cm (Adultos)
 308;S;Tazón sin Tapa 7 x 12 cm Acero Inoxidable
@@ -311,8 +311,8 @@
 311;S;Set Anillo a Aire 43x15 cm, goma con bomba
 312;S;Bolsa para Colostomía cerrado 30mm Formato 2
 313;S;Bolsa para Colostomía cerrado 30mm Formato 3
-314;S;Bolsa para Colostomía abierto reutilizable 30mm 
-315;S;Jeringa de caucho para oídos
+314;S;Bolsa para Colostomía abierto reutilizable 35mm
+315;S;Jeringa de caucho para oídos 60 ml
 316;S;Kit primeros auxilios
 317;S;Colofonia de Acero Inoxidable 300 ml/15 cm
 318;S;Colofonia de Acero Inoxidable 200 ml/10 cm
@@ -322,7 +322,7 @@
 322;S;Lata de riego con accessorios
 323;S;Plato Renal Acero Inoxidable 24 cm 
 324;S;Plato Renal Acero Inoxidable 20 cm 
-325;S;Plato Renal Acero Polipropileno 24 cm 
+325;S;Plato Renal Polipropileno 24 cm
 326;S;Impermeable de plástico  (Delantal) 1 m
 327;S;Impermeable de Goma marrón  (láminas) 1 m
 328;S;Copa de medición Graduada 25 ml
@@ -355,7 +355,7 @@
 355;S;Mosquitera No impregnada Grande
 356;S;Impregnación para Mosquitera Pastillas
 357;S;Impregnación para Mosquitera líquido 500 ml
-358;S;Repelente Spray para Mosquitos 80 g
+358;S;Polvo para rociar paredes contra mosquitos 80 g
 359;S;Mango para Bisturí Quirúrgico Núm. 3
 360;S;Mango para Bisturí Quirúrgico Núm. 4
 361;S;Bisturí Quirúrgico Núm. 20
@@ -393,5 +393,5 @@
 393;K;Anti Suero AB 10 ml
 394;K;Anti Suero D 10 ml
 395;K;Creatinina 200 ml (Calorimétrica)
-396;K;Glucosio GOD PAD 6 x 200 ml (Calorimétrica)
+396;K;Glucosio GOD PAD 6 x 100 ml (Calorimétrica)
 397;K;Tira de prueba para Glucosa (Hyloguard)
