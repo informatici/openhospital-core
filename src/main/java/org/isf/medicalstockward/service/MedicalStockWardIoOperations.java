@@ -234,9 +234,9 @@ public class MedicalStockWardIoOperations {
 			repository.save(medicalWard);
 		} else {
 			if (qty.signum() < 0) {
-				repository.updateInQuantity(qty.negate().intValue(), ward, medical, lot); // TODO: change to jpa
+				repository.updateInQuantity(qty.negate().intValue(), ward, medical, lot);
 			} else {
-				repository.updateOutQuantity(qty, ward, medical, lot); // TODO: change to jpa
+				repository.updateOutQuantity(qty, ward, medical, lot);
 			}
 		}
 	}
