@@ -48,6 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.PropertyResourceBundle;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -63,9 +64,11 @@ import org.isf.medicals.model.Medical;
 import org.isf.patient.model.Patient;
 import org.isf.patient.service.PatientIoOperations;
 import org.isf.stat.dto.JasperReportResultDto;
+import org.isf.stat.dto.ReportInputValuesDto;
 import org.isf.stat.dto.ReportLauncherDto;
 import org.isf.utils.db.DbQueryLogger;
 import org.isf.utils.excel.ExcelExporter;
+import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHReportException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
@@ -79,6 +82,7 @@ import org.springframework.stereotype.Component;
 import net.sf.jasperreports.engine.JRBand;
 import net.sf.jasperreports.engine.JRChild;
 import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JRExpression;
 import net.sf.jasperreports.engine.JRExpressionChunk;
 import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JRQuery;
@@ -105,6 +109,11 @@ public class JasperReportsManager {
 	private static final String RPT_EXTRA = "rpt_extra";
 	private static final String JASPER_FILE_EXTENSION = ".jasper";
 	private static final String REPORT_TITLE_PROPERTY = "jTitle";
+	// a report is launched by its file name: nothing that could reach another folder is accepted
+	private static final Pattern REPORT_FILE_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
+	private static final Set<String> LOGO_PARAMETERS = Set.of("PATHLOGO", "PATH_LOGO", "LOGO_PATH");
+	private static final String LOGO_REPORT_FILE = "logo_report.png";
+	private static final String LEGACY_LOGO_FILE = "logo.jpg";
 
 	private HospitalBrowsingManager hospitalManager;
 
@@ -127,14 +136,58 @@ public class JasperReportsManager {
 	 * @return the available reports, never {@code null}
 	 */
 	public List<ReportLauncherDto> getReportsList() {
+		return getReportsList(GeneralData.LANGUAGE);
+	}
+
+	public List<ReportLauncherDto> getReportsList(String lang) {
 		// the configured value is used as it is: the report folders are named after it, and some of them carry a country (am_ET, sv_SE, zh_CN),
 		// which a Locale round-trip would lowercase into a folder that does not exist on a case-sensitive filesystem
-		String language = GeneralData.LANGUAGE;
+		String language = normalizeReportLanguage(lang);
 		List<ReportLauncherDto> reports = new ArrayList<>();
 		collectReports(RPT_STAT, language, reports);
 		collectReports(RPT_EXTRA, language, reports);
 		reports.sort(Comparator.comparing(ReportLauncherDto::getTitle, String.CASE_INSENSITIVE_ORDER));
 		return reports;
+	}
+
+	private String normalizeReportLanguage(String lang) {
+		String language = (lang == null || lang.isBlank()) ? GeneralData.LANGUAGE : lang.trim();
+		if (language == null || language.isBlank() || !language.matches("[A-Za-z][A-Za-z0-9_-]*")) {
+			return GeneralData.LANGUAGE;
+		}
+		return language;
+	}
+
+	private String resolveBundleLanguage(String jasperFileFolder, String jasperFileName, String lang) {
+		String requested = normalizeReportLanguage(lang).replace('-', '_');
+		Path exactPath = Path.of(jasperFileFolder, requested, jasperFileName + ".properties");
+		if (Files.exists(exactPath)) {
+			return requested;
+		}
+		String languageOnly = requested.contains("_") ? requested.substring(0, requested.indexOf('_')) : requested;
+		Path languageOnlyPath = Path.of(jasperFileFolder, languageOnly, jasperFileName + ".properties");
+		if (Files.exists(languageOnlyPath)) {
+			return languageOnly;
+		}
+		Path folderPath = Path.of(jasperFileFolder);
+		if (Files.isDirectory(folderPath)) {
+			String prefix = languageOnly + "_";
+			try (Stream<Path> candidates = Files.list(folderPath)) {
+				Optional<String> match = candidates
+					.filter(Files::isDirectory)
+					.map(path -> path.getFileName().toString())
+					.filter(name -> name.startsWith(prefix))
+					.sorted()
+					.filter(name -> Files.exists(folderPath.resolve(name).resolve(jasperFileName + ".properties")))
+					.findFirst();
+				if (match.isPresent()) {
+					return match.get();
+				}
+			} catch (IOException e) {
+				LOGGER.debug(">> error resolving language folder for report '{}'", jasperFileName, e);
+			}
+		}
+		return requested;
 	}
 
 	private void collectReports(String folder, String language, List<ReportLauncherDto> reports) {
@@ -170,7 +223,8 @@ public class JasperReportsManager {
 	private String getReportTitle(Path reportFolder, String fileName, String language) {
 		// a missing localized bundle is the normal case for English, whose properties live next to the report: it is checked
 		// beforehand so that the fallback does not log an error for every single report
-		Path localizedPath = reportFolder.resolve(language).resolve(fileName + ".properties");
+		String resolvedLanguage = resolveBundleLanguage(reportFolder.toString(), fileName, language);
+		Path localizedPath = reportFolder.resolve(resolvedLanguage).resolve(fileName + ".properties");
 		String title = null;
 		if (Files.exists(localizedPath)) {
 			title = MessageBundle.loadPropertiesFileUtf8(localizedPath, LOGGER).getProperty(REPORT_TITLE_PROPERTY);
@@ -187,6 +241,7 @@ public class JasperReportsManager {
 			JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
 			return Arrays.stream(jasperReport.getParameters())
 				.filter(parameter -> !parameter.isSystemDefined() && parameter.isForPrompting())
+				.filter(parameter -> !LOGO_PARAMETERS.contains(parameter.getName()))
 				.map(JRParameter::getName)
 				.toList();
 		} catch (JRException e) {
@@ -195,15 +250,135 @@ public class JasperReportsManager {
 		}
 	}
 
+	/**
+	 * Returns the stat report {@code fileName} of {@code folder} if it is one the user can launch, that is one that {@link #getReportsList()} lists at the
+	 * root of {@code rpt_stat} or {@code rpt_extra}: its compiled {@code .jasper} file exists and it has a title.
+	 *
+	 * @param folder the report folder ({@code rpt_stat} or {@code rpt_extra})
+	 * @param fileName the report file name, without extension
+	 * @return the report with its localized title and the names of its user parameters, or {@code null} if there is no such launchable report
+	 */
+	public ReportLauncherDto getReport(String folder, String fileName) {
+		return getReport(folder, fileName, GeneralData.LANGUAGE);
+	}
+
+	public ReportLauncherDto getReport(String folder, String fileName, String lang) {
+		if (!RPT_STAT.equals(folder) && !RPT_EXTRA.equals(folder) || fileName == null || !REPORT_FILE_NAME_PATTERN.matcher(fileName).matches()) {
+			return null;
+		}
+		File jasperFile = Path.of(folder, fileName + JASPER_FILE_EXTENSION).toFile();
+		if (!jasperFile.isFile()) {
+			return null;
+		}
+		String language = normalizeReportLanguage(lang);
+		String title = getReportTitle(jasperFile.toPath().getParent(), fileName, language);
+		if (title == null || title.isBlank()) {
+			return null;
+		}
+		return new ReportLauncherDto(folder, fileName, title, getUserInputParameters(jasperFile));
+	}
+
+	/**
+	 * Generates a stat report as PDF, as the report launcher does: a report expecting {@code fromdate}/{@code todate} is run over the period
+	 * {@code dateFrom}-{@code dateTo} of the {@link ReportLauncherDto#getInputValues() input values}, any other report over their {@code month}/{@code year}.
+	 *
+	 * @param report the report to launch ({@code folder} and {@code fileName}) and the values filled in by the user
+	 * @return the generated report
+	 * @throws OHDataValidationException if the report cannot be launched or the values it expects are missing or invalid
+	 * @throws OHServiceException if the report generation fails
+	 */
+	public JasperReportResultDto getReportPdf(ReportLauncherDto report) throws OHServiceException {
+		return getReportPdf(report, GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getReportPdf(ReportLauncherDto report, String lang) throws OHServiceException {
+		ReportLauncherDto launchable = getLaunchableReport(report);
+		ReportInputValuesDto values = report.getInputValues();
+		if (isPeriodReport(launchable)) {
+			validatePeriod(values);
+			return getGenericReportFromDateToDatePdf(values.getDateFrom(), values.getDateTo(), launchable.getFolder(), launchable.getFileName(), lang);
+		}
+		ReportInputValuesDto monthYear = getMonthYear(launchable, values);
+		return getGenericReportMYPdf(monthYear.getMonth(), monthYear.getYear(), launchable.getFolder(), launchable.getFileName(), lang);
+	}
+
+	/**
+	 * Exports a stat report to an Excel file, with the same rules as {@link #getReportPdf(ReportLauncherDto)}. The file format follows the extension of
+	 * {@code exportFilename}: {@code .xls} or {@code .xlsx}.
+	 *
+	 * @param report the report to launch ({@code folder} and {@code fileName}) and the values filled in by the user
+	 * @param exportFilename the path of the Excel file to write
+	 * @throws OHDataValidationException if the report cannot be launched or the values it expects are missing or invalid
+	 * @throws OHServiceException if the export fails
+	 */
+	public void getReportExcel(ReportLauncherDto report, String exportFilename) throws OHServiceException {
+		getReportExcel(report, exportFilename, GeneralData.LANGUAGE);
+	}
+
+	public void getReportExcel(ReportLauncherDto report, String exportFilename, String lang) throws OHServiceException {
+		ReportLauncherDto launchable = getLaunchableReport(report);
+		ReportInputValuesDto values = report.getInputValues();
+		if (isPeriodReport(launchable)) {
+			validatePeriod(values);
+			getGenericReportFromDateToDateExcel(values.getDateFrom(), values.getDateTo(), launchable.getFolder(), launchable.getFileName(), exportFilename, lang);
+			return;
+		}
+		ReportInputValuesDto monthYear = getMonthYear(launchable, values);
+		getGenericReportMYExcel(monthYear.getMonth(), monthYear.getYear(), launchable.getFolder(), launchable.getFileName(), exportFilename, lang);
+	}
+
+	private ReportLauncherDto getLaunchableReport(ReportLauncherDto report) throws OHDataValidationException {
+		// only the identity of the report is taken from the request: its parameters are read again from the report itself
+		ReportLauncherDto launchable = report == null ? null : getReport(report.getFolder(), report.getFileName());
+		if (launchable == null) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.reportnotfound.msg")));
+		}
+		return launchable;
+	}
+
+	private static boolean isPeriodReport(ReportLauncherDto report) {
+		// same rule as the report launcher of the GUI
+		return report.getUserInputParameters().contains("fromdate") || report.getUserInputParameters().contains("todate");
+	}
+
+	private static void validatePeriod(ReportInputValuesDto values) throws OHDataValidationException {
+		if (values == null || values.getDateFrom() == null || values.getDateTo() == null) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.datefromanddatetoarerequired.msg")));
+		}
+		if (values.getDateFrom().isAfter(values.getDateTo())) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.datefromcannotbeafterdateto.msg")));
+		}
+	}
+
+	private static ReportInputValuesDto getMonthYear(ReportLauncherDto report, ReportInputValuesDto values) throws OHDataValidationException {
+		Integer month = values == null ? null : values.getMonth();
+		Integer year = values == null ? null : values.getYear();
+		boolean monthYearReport = report.getUserInputParameters().contains("month") || report.getUserInputParameters().contains("year");
+		if (monthYearReport && (month == null || year == null)) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthandyeararerequired.msg")));
+		}
+		if (month != null && (month < 1 || month > 12)) {
+			throw new OHDataValidationException(new OHExceptionMessage(MessageBundle.getMessage("angal.stat.monthmustbefrom1to12.msg")));
+		}
+		// a report without user parameters ignores the month and the year: the current ones are used when none is given
+		LocalDate today = LocalDate.now();
+		return new ReportInputValuesDto(null, null, month != null ? month : today.getMonthValue(), year != null ? year : today.getYear());
+	}
+
 	public JasperReportResultDto getExamsListPdf() throws OHServiceException {
+		return getExamsListPdf(GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getExamsListPdf(String lang) throws OHServiceException {
 
 		try {
-			final Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "examslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters, lang);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
@@ -216,13 +391,18 @@ public class JasperReportsManager {
 	}
 
 	public JasperReportResultDto getDiseasesListPdf() throws OHServiceException {
+		return getDiseasesListPdf(GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getDiseasesListPdf(String lang) throws OHServiceException {
 
 		try {
-			Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "diseaseslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters, lang);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
@@ -237,11 +417,12 @@ public class JasperReportsManager {
 	public JasperReportResultDto getOperationsListPdf() throws OHServiceException {
 
 		try {
-			Map<String, Object> parameters = new HashMap<>();
+			HashMap<String, Object> parameters = new HashMap<>();
 			Hospital hospital = hospitalManager.getHospital();
 			parameters.put("hospital", hospital.getDescription());
 
 			String jasperFileName = "operationslist";
+			addBundleParameter(RPT_BASE, jasperFileName, parameters);
 			String pdfFilename = compilePDFFilename(RPT_BASE, jasperFileName, null, "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(RPT_BASE, jasperFileName), pdfFilename, parameters);
@@ -853,10 +1034,15 @@ public class JasperReportsManager {
 
 	public JasperReportResultDto getGenericReportFromDateToDatePdf(LocalDate fromDate, LocalDate toDate, String jasperFileFolder, String jasperFileName)
 		throws OHServiceException {
+		return getGenericReportFromDateToDatePdf(fromDate, toDate, jasperFileFolder, jasperFileName, GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getGenericReportFromDateToDatePdf(LocalDate fromDate, LocalDate toDate, String jasperFileFolder, String jasperFileName,
+		String lang) throws OHServiceException {
 
 		try {
 			HashMap<String, Object> parameters = compileGenericReportFromDateToDateParameters(fromDate, toDate);
-			addBundleParameter(jasperFileFolder, jasperFileName, parameters);
+			addBundleParameter(jasperFileFolder, jasperFileName, parameters, lang);
 
 			String pdfFilename = compilePDFFilename(jasperFileFolder, jasperFileName, null, "pdf");
 			String filename = compileJasperFilename(jasperFileFolder, jasperFileName);
@@ -872,10 +1058,15 @@ public class JasperReportsManager {
 
 	public JasperReportResultDto getGenericReportFromDateToDatePdf(String fromDate, String toDate, String jasperFileFolder, String jasperFileName)
 		throws OHServiceException {
+		return getGenericReportFromDateToDatePdf(fromDate, toDate, jasperFileFolder, jasperFileName, GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getGenericReportFromDateToDatePdf(String fromDate, String toDate, String jasperFileFolder, String jasperFileName,
+		String lang) throws OHServiceException {
 
 		try {
 			HashMap<String, Object> parameters = compileGenericReportFromDateToDateParameters(fromDate, toDate);
-			addBundleParameter(jasperFileFolder, jasperFileName, parameters);
+			addBundleParameter(jasperFileFolder, jasperFileName, parameters, lang);
 
 			String pdfFilename = compilePDFFilename(jasperFileFolder, jasperFileName, null, "pdf");
 			String filename = compileJasperFilename(jasperFileFolder, jasperFileName);
@@ -891,7 +1082,12 @@ public class JasperReportsManager {
 
 	public void getGenericReportFromDateToDateExcel(LocalDate fromDate, LocalDate toDate, String jasperFileFolder, String jasperFileName, String exportFilename)
 		throws OHServiceException {
+		getGenericReportFromDateToDateExcel(fromDate, toDate, jasperFileFolder, jasperFileName, exportFilename, GeneralData.LANGUAGE);
+	}
 
+	public void getGenericReportFromDateToDateExcel(LocalDate fromDate, LocalDate toDate, String jasperFileFolder, String jasperFileName, String exportFilename,
+		String lang) throws OHServiceException {
+		// lang is accepted for API/future localization support; Excel export uses a raw SQL query and does not load report bundles.
 		try {
 			String filename = compileJasperFilename(jasperFileFolder, jasperFileName);
 			File jasperFile = new File(filename);
@@ -920,7 +1116,12 @@ public class JasperReportsManager {
 
 	public void getGenericReportFromDateToDateExcel(String fromDate, String toDate, String jasperFileFolder, String jasperFileName, String exportFilename)
 		throws OHServiceException {
+		getGenericReportFromDateToDateExcel(fromDate, toDate, jasperFileFolder, jasperFileName, exportFilename, GeneralData.LANGUAGE);
+	}
 
+	public void getGenericReportFromDateToDateExcel(String fromDate, String toDate, String jasperFileFolder, String jasperFileName, String exportFilename,
+		String lang) throws OHServiceException {
+		// lang is accepted for API/future localization support; Excel export uses a raw SQL query and does not load report bundles.
 		try {
 			File jasperFile = new File(compileJasperFilename(jasperFileFolder, jasperFileName));
 			JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
@@ -949,9 +1150,14 @@ public class JasperReportsManager {
 	}
 
 	public JasperReportResultDto getGenericReportMYPdf(Integer month, Integer year, String jasperFileFolder, String jasperFileName) throws OHServiceException {
+		return getGenericReportMYPdf(month, year, jasperFileFolder, jasperFileName, GeneralData.LANGUAGE);
+	}
+
+	public JasperReportResultDto getGenericReportMYPdf(Integer month, Integer year, String jasperFileFolder, String jasperFileName, String lang)
+			throws OHServiceException {
 
 		try {
-			Map<String, Object> parameters = compileGenericReportMYParameters(month, year, jasperFileFolder, jasperFileName);
+			Map<String, Object> parameters = compileGenericReportMYParameters(month, year, jasperFileFolder, jasperFileName, lang);
 			String pdfFilename = compilePDFFilename(jasperFileFolder, jasperFileName, Arrays.asList(String.valueOf(year), String.valueOf(month)), "pdf");
 
 			JasperReportResultDto result = generateJasperReport(compileJasperFilename(jasperFileFolder, jasperFileName), pdfFilename, parameters);
@@ -964,6 +1170,11 @@ public class JasperReportsManager {
 	}
 
 	public void getGenericReportMYExcel(Integer month, Integer year, String jasperFileFolder, String jasperFileName, String exportFilename)
+		throws OHServiceException {
+		getGenericReportMYExcel(month, year, jasperFileFolder, jasperFileName, exportFilename, GeneralData.LANGUAGE);
+	}
+
+	public void getGenericReportMYExcel(Integer month, Integer year, String jasperFileFolder, String jasperFileName, String exportFilename, String lang)
 		throws OHServiceException {
 
 		try {
@@ -1015,8 +1226,13 @@ public class JasperReportsManager {
 
 	private Map<String, Object> compileGenericReportMYParameters(Integer month, Integer year, String jasperFileFolder, String jasperFileName)
 		throws OHServiceException {
+		return compileGenericReportMYParameters(month, year, jasperFileFolder, jasperFileName, GeneralData.LANGUAGE);
+	}
+
+	private Map<String, Object> compileGenericReportMYParameters(Integer month, Integer year, String jasperFileFolder, String jasperFileName, String lang)
+		throws OHServiceException {
 		HashMap<String, Object> parameters = getHospitalParameters();
-		addBundleParameter(jasperFileFolder, jasperFileName, parameters);
+		addBundleParameter(jasperFileFolder, jasperFileName, parameters, lang);
 
 		parameters.put("year", String.valueOf(year)); // real param
 		parameters.put("month", String.valueOf(month)); // real param
@@ -1046,14 +1262,19 @@ public class JasperReportsManager {
 	}
 
 	private void addBundleParameter(String jasperFileFolder, String jasperFileName, HashMap<String, Object> parameters) {
+		addBundleParameter(jasperFileFolder, jasperFileName, parameters, GeneralData.LANGUAGE);
+	}
+
+	private void addBundleParameter(String jasperFileFolder, String jasperFileName, HashMap<String, Object> parameters, String lang) {
 
 		/*
 		 * Some reports use pre-formatted dates, that need to be localized as well (days, months, etc...) For this reason we pass the same Locale used in the
 		 * application (otherwise it would use the Locale used on the user client machine)
 		 */
-		parameters.put(JRParameter.REPORT_LOCALE, Locale.getDefault());
+		String language = resolveBundleLanguage(jasperFileFolder, jasperFileName, lang);
+		parameters.put(JRParameter.REPORT_LOCALE, Locale.forLanguageTag(language.replace('_', '-')));
 
-		addReportBundleParameter(JRParameter.REPORT_RESOURCE_BUNDLE, jasperFileFolder, jasperFileName, parameters);
+		addReportBundleParameter(JRParameter.REPORT_RESOURCE_BUNDLE, jasperFileFolder, jasperFileName, parameters, language);
 
 		/*
 		 * Jasper Reports may contain subreports and we should pass also those. The parent report must contain parameters like:
@@ -1067,7 +1288,7 @@ public class JasperReportsManager {
 		 */
 		try {
 			LOGGER.debug("Search subreports for {}...", jasperFileName);
-			addSubReportsBundleParameters(jasperFileFolder, jasperFileName, parameters);
+			addSubReportsBundleParameters(jasperFileFolder, jasperFileName, parameters, language);
 		} catch (JRException e) {
 			LOGGER.error(">> error loading subreport bundle, default will be used");
 			LOGGER.error(e.getMessage());
@@ -1075,6 +1296,10 @@ public class JasperReportsManager {
 	}
 
 	private void addSubReportsBundleParameters(String jasperFileFolder, String jasperFileName, Map<String, Object> parameters) throws JRException {
+		addSubReportsBundleParameters(jasperFileFolder, jasperFileName, parameters, GeneralData.LANGUAGE);
+	}
+
+	private void addSubReportsBundleParameters(String jasperFileFolder, String jasperFileName, Map<String, Object> parameters, String lang) throws JRException {
 		File jasperFile = new File(compileJasperFilename(jasperFileFolder, jasperFileName));
 		final JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
 		JRBand[] bands = jasperReport.getAllBands(); // Get all bands
@@ -1097,7 +1322,7 @@ public class JasperReportsManager {
 					if (matcher.find()) {
 						String subreportName = matcher.group(1).split("\\.")[0];
 						LOGGER.debug("found a subreport: {}", subreportName);
-						addReportBundleParameter("SUBREPORT_RESOURCE_BUNDLE_" + index, jasperFileFolder, subreportName, parameters);
+						addReportBundleParameter("SUBREPORT_RESOURCE_BUNDLE_" + index, jasperFileFolder, subreportName, parameters, lang);
 					} else {
 						LOGGER.error(">> unexpected subreport expression {}", expression);
 					}
@@ -1116,11 +1341,16 @@ public class JasperReportsManager {
 	}
 
 	private void addReportBundleParameter(String jasperParameter, String jasperFileFolder, String jasperFileName, Map<String, Object> parameters) {
+		addReportBundleParameter(jasperParameter, jasperFileFolder, jasperFileName, parameters, GeneralData.LANGUAGE);
+	}
+
+	private void addReportBundleParameter(String jasperParameter, String jasperFileFolder, String jasperFileName, Map<String, Object> parameters,
+			String lang) {
 		// This is needed because new Locale() returns lowercase codes (eg. "am_et") and this would fail the path case matching
-		String language = GeneralData.LANGUAGE;
+		String language = resolveBundleLanguage(jasperFileFolder, jasperFileName, lang);
 		Path langSpecificPath = Path.of(jasperFileFolder, language, jasperFileName + ".properties");
 		// TODO: Remove legacy fallback after all installations include file migrations (OP-214)
-		Path legacyPath = Path.of(jasperFileFolder, jasperFileName + "_" + GeneralData.LANGUAGE + ".properties");
+		Path legacyPath = Path.of(jasperFileFolder, jasperFileName + "_" + language + ".properties");
 		Path defaultPath = Path.of(jasperFileFolder, jasperFileName + ".properties");
 
 		Path propsPath = null;
@@ -1149,10 +1379,60 @@ public class JasperReportsManager {
 		throws JRException, SQLException {
 		File jasperFile = new File(jasperFilename);
 		final JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperFile);
+		addLogoParameters(jasperReport, parameters);
 		Connection connection = dataSource.getConnection();
 		JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, parameters, connection);
 		connection.close();
 		return new JasperReportResultDto(jasperPrint, jasperFilename, filename);
+	}
+
+	private void addLogoParameters(JasperReport jasperReport, Map<String, Object> parameters) {
+		Path imagesDir = Path.of("rsc", "images").toAbsolutePath().normalize();
+		JRParameter[] reportParameters = jasperReport.getParameters();
+		if (reportParameters == null) {
+			return;
+		}
+		for (JRParameter parameter : reportParameters) {
+			String name = parameter.getName();
+			if (!LOGO_PARAMETERS.contains(name) || parameters.containsKey(name)) {
+				continue;
+			}
+			String value = resolveLogoValue(name, parameter.getDefaultValueExpression(), imagesDir);
+			if (value != null) {
+				parameters.put(name, value);
+			}
+		}
+	}
+
+	private String resolveLogoValue(String parameterName, JRExpression defaultValueExpression, Path imagesDir) {
+		String defaultText = defaultValueExpression == null ? "" : defaultValueExpression.getText();
+		String normalized = defaultText == null ? "" : defaultText.replace("\\", "/");
+		boolean isFileValue = "LOGO_PATH".equals(parameterName)
+			&& (normalized.contains(LOGO_REPORT_FILE) || normalized.contains(LEGACY_LOGO_FILE));
+
+		if (isFileValue) {
+			String logoFileName = normalized.contains(LEGACY_LOGO_FILE) ? LEGACY_LOGO_FILE : LOGO_REPORT_FILE;
+			Path logoFile = imagesDir.resolve(logoFileName);
+			if (!Files.exists(logoFile) && !logoFileName.equals(LOGO_REPORT_FILE)) {
+				Path fallback = imagesDir.resolve(LOGO_REPORT_FILE);
+				if (Files.exists(fallback) || !Files.exists(logoFile)) {
+					logoFile = fallback;
+				}
+			}
+			if (!Files.exists(logoFile)) {
+				LOGGER.warn("Logo file '{}' not found for parameter '{}'; using configured path.", logoFile.getFileName(), parameterName);
+			}
+			return logoFile.toString();
+		}
+
+		if (!Files.isDirectory(imagesDir)) {
+			LOGGER.warn("Logo directory '{}' not found for parameter '{}'; using configured path.", imagesDir, parameterName);
+		}
+		String directory = imagesDir.toString();
+		if (!directory.endsWith(File.separator)) {
+			directory += File.separator;
+		}
+		return directory;
 	}
 
 	private String compileJasperFilename(String folderName, String jasperFileName) {
