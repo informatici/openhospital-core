@@ -232,15 +232,7 @@ public class OperationBrowserManager {
 	 * @throws OHServiceException
 	 */
 	public PagedResponse<Operation> getOperationPageable(int page, int size) throws OHServiceException {
-		Page<Operation> operations = ioOperations.getOperationPageable(page, size);
-		return setPaginationData(operations);
-	}
-
-	PagedResponse<Operation> setPaginationData(Page<Operation> pages) {
-		PagedResponse<Operation> data = new PagedResponse<>();
-		data.setData(pages.getContent());
-		data.setPageInfo(PageInfo.from(pages));
-		return data;
+		return ioOperations.getOperationPageable(page, size);
 	}
 
 }

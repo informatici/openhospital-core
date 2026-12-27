@@ -48,6 +48,7 @@ import org.isf.supplier.service.SupplierIoOperationRepository;
 import org.isf.utils.exception.OHDataIntegrityViolationException;
 import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHException;
+import org.isf.utils.pagination.PagedResponse;
 import org.isf.ward.TestWard;
 import org.isf.ward.model.Ward;
 import org.isf.ward.service.WardIoOperationRepository;
@@ -328,6 +329,25 @@ class MedicalBrowsingManagerTest extends OHCoreTestCase {
 			medicalBrowsingManager.validateMedical(medical, false, false);
 		})
 						.isInstanceOf(OHDataValidationException.class);
+	}
+
+	@Test
+	void getMedicalsPageable_shouldReturnRequestedPage() throws Exception {
+		MedicalType medicalType = testMedicalType.setup(false);
+		medicalTypeIoOperationRepository.saveAndFlush(medicalType);
+		for (int i = 0; i < 3; i++) {
+			Medical medical = testMedical.setup(medicalType, false);
+			medical.setProdCode("TP" + i);
+			medical.setDescription("TestDescription" + i);
+			medicalsIoOperationRepository.saveAndFlush(medical);
+		}
+
+		PagedResponse<Medical> medicals = medicalBrowsingManager.getMedicalsPageable(0, 2);
+
+		assertThat(medicals.getData()).hasSize(2);
+		assertThat(medicals.getPageInfo().getTotalNbOfElements()).isEqualTo(3);
+		assertThat(medicals.getPageInfo().getTotalPages()).isEqualTo(2);
+		assertThat(medicals.getPageInfo().isHasNextPage()).isTrue();
 	}
 
 	private int setupTestMedical(boolean usingSet) throws OHException {

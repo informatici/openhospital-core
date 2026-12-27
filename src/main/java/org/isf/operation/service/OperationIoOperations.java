@@ -27,6 +27,7 @@ import org.isf.operation.model.Operation;
 import org.isf.opetype.model.OperationType;
 import org.isf.utils.db.TranslateOHServiceException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.pagination.PageInfo;
 import org.isf.utils.pagination.PagedResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -131,8 +132,15 @@ public class OperationIoOperations {
 	 * @return a {@link PagedResponse} object that contains the {@link Operation}s.
 	 * @throws OHServiceException 
 	 */
-	public Page<Operation> getOperationPageable(int page, int size) throws OHServiceException {
-		return repository.findAllPageable(PageRequest.of(page, size));
-
+	public PagedResponse<Operation> getOperationPageable(int page, int size) throws OHServiceException {
+		Page<Operation> operations = repository.findAllPageable(PageRequest.of(page, size));
+		return setPaginationData(operations);
+	}
+	
+	PagedResponse<Operation> setPaginationData(Page<Operation> pages) {
+		PagedResponse<Operation> data = new PagedResponse<>();
+		data.setData(pages.getContent());
+		data.setPageInfo(PageInfo.from(pages));
+		return data;
 	}
 }

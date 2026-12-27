@@ -27,6 +27,8 @@ import org.isf.medicals.model.Medical;
 import org.isf.medicalstock.service.MovementIoOperationRepository;
 import org.isf.utils.db.TranslateOHServiceException;
 import org.isf.utils.exception.OHServiceException;
+import org.isf.utils.pagination.PageInfo;
+import org.isf.utils.pagination.PagedResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -121,12 +123,20 @@ public class MedicalsIoOperations {
 	 *
 	 * @param page - the page number.
 	 * @param size - the page size.
-	 * @return the list of {@link Medical}s pageable. It could be {@code empty}.
+	 * @return a {@link PagedResponse} object that contains the {@link Medical}s. It could be {@code empty}.
 	 * @throws OHServiceException
 	 */
-	public Page<Medical> getMedicalsPageable(int page, int size) throws OHServiceException {
+	public PagedResponse<Medical> getMedicalsPageable(int page, int size) throws OHServiceException {
 		Pageable pageable = PageRequest.of(page, size);
-		return repository.findAllPageable(pageable);
+		Page<Medical> medicals = repository.findAllPageable(pageable);
+		return setPaginationData(medicals);
+	}
+
+	PagedResponse<Medical> setPaginationData(Page<Medical> pages) {
+		PagedResponse<Medical> data = new PagedResponse<>();
+		data.setData(pages.getContent());
+		data.setPageInfo(PageInfo.from(pages));
+		return data;
 	}
 
 	/**

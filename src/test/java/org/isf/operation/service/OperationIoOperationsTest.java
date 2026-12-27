@@ -32,6 +32,7 @@ import org.isf.operation.model.Operation;
 import org.isf.opetype.TestOperationType;
 import org.isf.opetype.model.OperationType;
 import org.isf.opetype.service.OperationTypeIoOperationRepository;
+import org.isf.utils.pagination.PagedResponse;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -194,6 +195,41 @@ class OperationIoOperationsTest extends OHCoreTestCase {
 		String code = setupTestOperation(false);
 		Operation foundOperation = operationIoOperations.findByCode(code);
 		assertThat(operationIoOperations.isDescriptionPresent("someOtherDescription", foundOperation.getType().getCode())).isFalse();
+	}
+
+	@Test
+	void getOperationPageable_shouldReturnRequestedPageAndPageInfo() throws Exception {
+		// given:
+		OperationType operationType = testOperationType.setup(false);
+		operationTypeIoOperationRepository.saveAndFlush(operationType);
+		for (int i = 0; i < 3; i++) {
+			Operation operation = testOperation.setup(operationType, false);
+			operation.setCode("Z" + i);
+			operation.setDescription("TestDescription" + i);
+			operation.setOpeFor(OperationTarget.opd_admission);
+			operationIoOperationRepository.saveAndFlush(operation);
+		}
+
+		// when:
+		PagedResponse<Operation> page0 = operationIoOperations.getOperationPageable(0, 2);
+		PagedResponse<Operation> page1 = operationIoOperations.getOperationPageable(1, 2);
+
+		// then:
+		assertThat(page0.getData()).hasSize(2);
+		assertThat(page1.getData()).hasSize(1);
+		assertThat(page0.getPageInfo().getPage()).isZero();
+		assertThat(page0.getPageInfo().getSize()).isEqualTo(2);
+		assertThat(page0.getPageInfo().getNbOfElements()).isEqualTo(2);
+		assertThat(page0.getPageInfo().getTotalNbOfElements()).isEqualTo(3);
+		assertThat(page0.getPageInfo().getTotalPages()).isEqualTo(2);
+		assertThat(page0.getPageInfo().isHasPreviousPage()).isFalse();
+		assertThat(page0.getPageInfo().isHasNextPage()).isTrue();
+		assertThat(page1.getPageInfo().isHasPreviousPage()).isTrue();
+		assertThat(page1.getPageInfo().isHasNextPage()).isFalse();
+
+		// the query orders by description, so the pages follow that order
+		assertThat(page0.getData()).extracting(Operation::getDescription).containsExactly("TestDescription0", "TestDescription1");
+		assertThat(page1.getData()).extracting(Operation::getDescription).containsExactly("TestDescription2");
 	}
 
 	private String setupTestOperation(boolean usingSet) throws Exception {

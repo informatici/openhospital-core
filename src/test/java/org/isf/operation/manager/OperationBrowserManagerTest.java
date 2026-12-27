@@ -101,6 +101,9 @@ class OperationBrowserManagerTest extends OHCoreTestCase {
 
 		// then:
 		assertThat(operations.getData().get(0).getType().getDescription()).isEqualTo(foundOperation.getType().getDescription());
+		assertThat(operations.getPageInfo().getTotalNbOfElements()).isEqualTo(1);
+		assertThat(operations.getPageInfo().getTotalPages()).isEqualTo(1);
+		assertThat(operations.getPageInfo().isHasNextPage()).isFalse();
 	}
 
 	@Test

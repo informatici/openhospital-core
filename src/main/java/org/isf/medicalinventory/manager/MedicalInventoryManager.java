@@ -58,11 +58,11 @@ import org.isf.utils.exception.OHDataValidationException;
 import org.isf.utils.exception.OHServiceException;
 import org.isf.utils.exception.model.OHExceptionMessage;
 import org.isf.utils.exception.model.OHSeverityLevel;
+import org.isf.utils.pagination.PagedResponse;
 import org.isf.utils.time.TimeTools;
 import org.isf.utils.validator.DefaultSorter;
 import org.isf.ward.manager.WardBrowserManager;
 import org.isf.ward.model.Ward;
-import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -205,11 +205,11 @@ public class MedicalInventoryManager {
 	 * @param type the {@link MedicalInventory} type.
 	 * @param page the page number.
 	 * @param size the page size.
-	 * @return the list of {@link MedicalInventory}s. It could be {@code empty}.
+	 * @return a {@link PagedResponse} object that contains the {@link MedicalInventory}s. It could be {@code empty}.
 	 * @throws OHServiceException
 	 */
-	public Page<MedicalInventory> getMedicalInventoryByParamsPageable(LocalDateTime dateFrom, LocalDateTime dateTo, String status, String type, int page,
-		int size) throws OHServiceException {
+	public PagedResponse<MedicalInventory> getMedicalInventoryByParamsPageable(LocalDateTime dateFrom, LocalDateTime dateTo, String status, String type,
+		int page, int size) throws OHServiceException {
 		dateFrom = TimeTools.getBeginningOfDay(dateFrom);
 		dateTo = TimeTools.getBeginningOfNextDay(dateTo);
 		return ioOperations.getMedicalInventoryByParamsPageable(dateFrom, dateTo, status, type, page, size);
