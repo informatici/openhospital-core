@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.File;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -33,6 +34,8 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class FileToolsTest {
 
@@ -515,6 +518,54 @@ class FileToolsTest {
 		assertThat(getTimestampFromName("")).isNull();
 		assertThat(getTimestampFromName("justText")).isNull();
 		assertThat(getTimestampFromName("not0101amatch")).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"2024-02-31", "2023-02-29", "1900-02-29", "2024-00-10", "2024-13-10", "2024-01-00", "2024-04-31",
+		"IMG_20241345.jpg", "20240231", "31-02-2024", "31/02/2024", "31-02-24", "31/02/24",
+		"2024-12-06_290000", "2024-12-06 240000", "2024-12-06_126000", "2024-12-06_120060",
+		"2024-12-06_2400", "20241206_290000", "20241206 1260", "06-12-2024_2900",
+		"06/12/2024 1260", "06-12-24_2400", "06/12/24 2400"
+	})
+	void getTimestampFromName_shouldRejectInvalidDatesAndTimes(String filename) {
+		assertThat(FileTools.getTimestampFromName(filename)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2024-02-29", "2000-02-29" })
+	void getTimestampFromName_shouldAcceptLeapDays(String filename) {
+		Calendar calendar = Calendar.getInstance(TimeZone.getDefault());
+		calendar.clear();
+		calendar.set(Integer.parseInt(filename.substring(0, 4)), Calendar.FEBRUARY, 29);
+		assertThat(FileTools.getTimestampFromName(filename)).containsExactly(calendar.getTime());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "IMG_1996-02-29.jpg", "IMG_19960229.jpg", "IMG_29-02-1996.jpg", "IMG_29/02/1996.jpg",
+		"IMG_29-02-96.jpg", "IMG_29/02/96.jpg" })
+	void getTimestampFromName_shouldAcceptDatesBefore2000(String filename) {
+		Date expected = Date.from(LocalDateTime.of(1996, 2, 29, 0, 0).atZone(ZoneId.systemDefault()).toInstant());
+		assertThat(FileTools.getTimestampFromName(filename)).containsExactly(expected);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "2024-02-31", "2024-12-06_290000", "31/02/2024", "06-12-24_2400" })
+	void getTimestampFromName_shouldFindSeparateValidDateAfterInvalidCandidate(String invalid) {
+		Date expected = Date.from(LocalDateTime.of(2024, 12, 7, 0, 0).atZone(ZoneId.systemDefault()).toInstant());
+		assertThat(FileTools.getTimestampFromName(invalid + "_scan_2024-12-07.jpg")).containsExactly(expected);
+	}
+
+	@Test
+	void getTimestampFromName_shouldContinueWithinSameFormatAfterInvalidTimestamp() {
+		Date expected = Date.from(LocalDateTime.of(2024, 12, 7, 23, 59, 59).atZone(ZoneId.systemDefault()).toInstant());
+		assertThat(FileTools.getTimestampFromName("2024-12-06_290000_scan_2024-12-07_235959.jpg")).containsExactly(expected);
+	}
+
+	@Test
+	void getTimestampFromName_shouldPreserveFormatPriority() {
+		Date expected = Date.from(LocalDateTime.of(2024, 12, 7, 23, 59, 59).atZone(ZoneId.systemDefault()).toInstant());
+		assertThat(FileTools.getTimestampFromName("2024-12-06_scan_2024-12-07_235959.jpg")).containsExactly(expected);
 	}
 
 	@Test
