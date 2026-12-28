@@ -120,3 +120,4 @@ source step_a123_add_lot_management_in_pharmacy.sql;
 source step_a124_sex_age_snapshot.sql;
 source step_a125_patient_admin_issue.sql;
 source step_a126_patient_anonymized.sql;
+source step_a127_oh_settings.sql;
