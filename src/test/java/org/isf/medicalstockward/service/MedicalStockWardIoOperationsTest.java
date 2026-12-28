@@ -447,6 +447,108 @@ class MedicalStockWardIoOperationsTest extends OHCoreTestCase {
 		return movementWard.getCode();
 	}
 
+	@Test
+	void newMovementWard_shouldAddFractionalQuantityToOutQuantityOfMatchingStockOnly() throws Exception {
+		StockFixture f = setupStockFixture();
+		MovementWard movementWard = testMovementWard.setup(f.ward(), f.patient(), f.medical(), null, f.ward(), f.lot(), false);
+		movementWard.setQuantity(new BigDecimal("1.25"));
+
+		medicalStockWardIoOperations.newMovementWard(movementWard);
+
+		clearPersistenceContext();
+		assertStock(f.ward(), f.medical(), f.lot(), 10, "6.25");
+		assertStock(f.ward(), f.medical(), f.otherLot(), 10, "5");
+		assertStock(f.ward(), f.otherMedical(), f.otherMedicalLot(), 10, "5");
+		assertStock(f.otherWard(), f.medical(), f.lot(), 10, "5");
+	}
+
+	@Test
+	void newMovementWard_shouldAddNegativeQuantityToInQuantityOfMatchingStockOnly() throws Exception {
+		StockFixture f = setupStockFixture();
+		MovementWard movementWard = testMovementWard.setup(f.ward(), f.patient(), f.medical(), null, f.ward(), f.lot(), false);
+		movementWard.setQuantity(new BigDecimal("-4"));
+
+		medicalStockWardIoOperations.newMovementWard(movementWard);
+
+		clearPersistenceContext();
+		assertStock(f.ward(), f.medical(), f.lot(), 14, "5");
+		assertStock(f.ward(), f.medical(), f.otherLot(), 10, "5");
+		assertStock(f.ward(), f.otherMedical(), f.otherMedicalLot(), 10, "5");
+		assertStock(f.otherWard(), f.medical(), f.lot(), 10, "5");
+	}
+
+	@Test
+	void newMovementWard_shouldMoveQuantityBetweenMatchingStocksOnly_whenWardToIsGiven() throws Exception {
+		StockFixture f = setupStockFixture();
+		MovementWard movementWard = testMovementWard.setup(f.ward(), f.patient(), f.medical(), f.otherWard(), null, f.lot(), false);
+		movementWard.setQuantity(new BigDecimal("3"));
+
+		medicalStockWardIoOperations.newMovementWard(movementWard);
+
+		clearPersistenceContext();
+		assertStock(f.ward(), f.medical(), f.lot(), 10, "8");
+		assertStock(f.otherWard(), f.medical(), f.lot(), 13, "5");
+		assertStock(f.ward(), f.medical(), f.otherLot(), 10, "5");
+		assertStock(f.ward(), f.otherMedical(), f.otherMedicalLot(), 10, "5");
+	}
+
+	private record StockFixture(Ward ward, Ward otherWard, Medical medical, Medical otherMedical, Lot lot, Lot otherLot, Lot otherMedicalLot,
+		Patient patient) {
+
+	}
+
+	/**
+	 * Creates the stock (in 10, out 5) of the target ward/medical/lot and of a neighbour differing only by lot, by medical or by ward.
+	 */
+	private StockFixture setupStockFixture() throws Exception {
+		MedicalType medicalType = testMedicalType.setup(false);
+		Medical medical = testMedical.setup(medicalType, false);
+		Medical otherMedical = testMedical.setup(medicalType, false);
+		otherMedical.setProdCode("TP2");
+		otherMedical.setDescription("Other medical");
+		Ward ward = testWard.setup(false);
+		Ward otherWard = testWard.setup(false);
+		otherWard.setCode("X");
+		Patient patient = testPatient.setup(false);
+		Lot lot = testLot.setup(medical, false);
+		Lot otherLot = testLot.setup(medical, false);
+		otherLot.setCode("654321");
+		Lot otherMedicalLot = testLot.setup(otherMedical, false);
+		otherMedicalLot.setCode("777777");
+
+		medicalTypeIoOperationRepository.saveAndFlush(medicalType);
+		medicalsIoOperationRepository.saveAndFlush(medical);
+		medicalsIoOperationRepository.saveAndFlush(otherMedical);
+		wardIoOperationRepository.saveAndFlush(ward);
+		wardIoOperationRepository.saveAndFlush(otherWard);
+		patientIoOperationRepository.saveAndFlush(patient);
+		lotIoOperationRepository.saveAndFlush(lot);
+		lotIoOperationRepository.saveAndFlush(otherLot);
+		lotIoOperationRepository.saveAndFlush(otherMedicalLot);
+
+		medicalStockWardIoOperationRepository.saveAndFlush(new MedicalWard(ward, medical, 10, new BigDecimal("5"), lot));
+		medicalStockWardIoOperationRepository.saveAndFlush(new MedicalWard(ward, medical, 10, new BigDecimal("5"), otherLot));
+		medicalStockWardIoOperationRepository.saveAndFlush(new MedicalWard(ward, otherMedical, 10, new BigDecimal("5"), otherMedicalLot));
+		medicalStockWardIoOperationRepository.saveAndFlush(new MedicalWard(otherWard, medical, 10, new BigDecimal("5"), lot));
+
+		return new StockFixture(ward, otherWard, medical, otherMedical, lot, otherLot, otherMedicalLot, patient);
+	}
+
+	/**
+	 * Bulk updates bypass the persistence context: flush and clear it so that the stock is read again from the database.
+	 */
+	private void clearPersistenceContext() {
+		entityManager.flush();
+		entityManager.clear();
+	}
+
+	private void assertStock(Ward ward, Medical medical, Lot lot, int expectedIn, String expectedOut) {
+		MedicalWard medicalWard = medicalStockWardIoOperationRepository.findOneWhereCodeAndMedicalAndLot(ward.getCode(), medical.getCode(), lot.getCode());
+		assertThat(medicalWard).isNotNull();
+		assertThat(medicalWard.getIn_quantity()).isEqualTo(expectedIn);
+		assertThat(medicalWard.getOut_quantity()).isEqualByComparingTo(expectedOut);
+	}
+
 	private void checkMovementWardIntoDb(int id) throws OHException {
 		MovementWard foundMovementWard = movementWardIoOperationRepository.findById(id).orElse(null);
 		assertThat(foundMovementWard).isNotNull();
