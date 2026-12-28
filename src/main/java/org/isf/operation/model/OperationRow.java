@@ -56,6 +56,14 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AttributeOverride(name = "lastModifiedDate", column = @Column(name = "OPER_LAST_MODIFIED_DATE"))
 public class OperationRow extends Auditable<String> {
 
+    /**
+     * The {@link org.isf.encounter.model.Encounter} this operation belongs to, or {@code null} when it is standalone.
+     * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+     * update of the operation never detaches it.
+     */
+    @Column(name = "OPER_ENC_ID", insertable = false, updatable = false)
+    private Integer encounterId;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "OPER_ID_A")
@@ -259,4 +267,9 @@ public class OperationRow extends Auditable<String> {
     public String toString() {
         return this.operation.getDescription() + ' ' + this.admission.getUserID();
     }
+
+    public Integer getEncounterId() {
+        return encounterId;
+    }
+
 }

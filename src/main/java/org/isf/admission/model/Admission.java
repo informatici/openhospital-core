@@ -69,6 +69,14 @@ entities={
 @AttributeOverride(name="deletedDate", column=@Column(name="ADM_DELETED_DATE"))
 public class Admission extends SoftDeletableAuditable<String> implements Comparable<Admission> {
 
+	/**
+	 * The {@link org.isf.encounter.model.Encounter} this admission belongs to, or {@code null} when it is standalone.
+	 * Read only: the association is set and removed only through {@code EncounterBrowserManager}, so that an ordinary
+	 * update of the admission never detaches it.
+	 */
+	@Column(name = "ADM_ENC_ID", unique = true, insertable = false, updatable = false)
+	private Integer encounterId;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "ADM_ID")
@@ -554,4 +562,9 @@ public class Admission extends SoftDeletableAuditable<String> implements Compara
 
 		return this.hashCode;
 	}
+
+	public Integer getEncounterId() {
+		return encounterId;
+	}
+
 }
