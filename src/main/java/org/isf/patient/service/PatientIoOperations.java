@@ -400,4 +400,26 @@ public class PatientIoOperations {
 		}
 		return patients;
 	}
+
+	/**
+	 * Method that returns the Patient with specified folder number.
+	 *
+	 * @param identifier - the list of patient's code.
+	 * @return the {@link Patient}.
+	 * @throws OHServiceException
+	 */
+	public List<Patient> getPatientByIdentifier(String identifier) throws OHServiceException {
+		if (identifier == null || identifier.isEmpty()) {
+			return null;
+		}
+
+		return repository.findByIdentifier(identifier);
+	}
+
+	public boolean isPatientIdentifierPresent(String identifier) throws OHServiceException {
+		if (identifier == null || identifier.isEmpty()) {
+			return false;
+		}
+		return repository.existsByIdentifier(identifier);
+	}
 }

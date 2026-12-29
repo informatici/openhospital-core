@@ -228,6 +228,18 @@ public class PatientBrowserManager {
 	}
 
 	/**
+	 * Method that gets a {@link Patient} by folder number.
+	 *
+	 * @param identifier
+	 * @return the {@link Patient}
+	 * @throws OHServiceException
+	 */
+	public List<Patient> getPatientByIdentifier(String identifier) throws OHServiceException {
+		return ioOperations.getPatientByIdentifier(identifier);
+	}
+
+
+	/**
 	 * Get a {@link Patient} by his/her ID, even if he/her has been logically deleted.
 	 *
 	 * @param code
@@ -542,5 +554,16 @@ public class PatientBrowserManager {
 	 */
 	public List<Patient> getPatientByCodes(List<Integer> codes) throws OHServiceException {
 		return ioOperations.getPatientByCodes(codes);
+	}
+
+	/**
+	 * Method that returns the list of {@link Patient}s with specified codes.
+	 *
+	 * @param identifier
+	 * @return {@link Boolean} value.
+	 * @throws OHServiceException
+	 */
+	public boolean isPatientIdentifierPresent(String identifier) throws OHServiceException {
+		return ioOperations.isPatientIdentifierPresent(identifier);
 	}
 }

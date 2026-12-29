@@ -237,6 +237,44 @@ class PatientBrowserManagerTest extends OHCoreTestCase {
 	}
 
 	@Test
+	void getPatientByIdentifier_shouldReturnMatchingPatients_whenIdentifierExists() throws Exception {
+		// given:
+		Integer firstCode = setupTestPatient(false);
+		Integer secondCode = setupTestPatient(false);
+		String identifier = patientIoOperation.getPatient(firstCode).getIdentifier();
+		Patient otherPatient = testPatient.setup(false);
+		otherPatient.setIdentifier("OtherIdentifier");
+		patientIoOperationRepository.saveAndFlush(otherPatient);
+
+		// when:
+		List<Patient> patients = patientBrowserManager.getPatientByIdentifier(identifier);
+
+		// then:
+		assertThat(patients).hasSize(2)
+				.extracting(Patient::getCode)
+				.containsExactlyInAnyOrder(firstCode, secondCode);
+	}
+
+	@Test
+	void getPatientByIdentifier_shouldReturnEmptyList_whenIdentifierDoesNotExist() throws Exception {
+		setupTestPatient(false);
+
+		List<Patient> patients = patientBrowserManager.getPatientByIdentifier("someIdentifierWeAreSureDoesNotExist");
+
+		assertThat(patients).isEmpty();
+	}
+
+	@Test
+	void getPatientByIdentifier_shouldReturnNull_whenIdentifierIsNull() throws Exception {
+		assertThat(patientBrowserManager.getPatientByIdentifier(null)).isNull();
+	}
+
+	@Test
+	void getPatientByIdentifier_shouldReturnNull_whenIdentifierIsEmpty() throws Exception {
+		assertThat(patientBrowserManager.getPatientByIdentifier("")).isNull();
+	}
+
+	@Test
 	void getPatientAll_shouldReturnPatient_whenCodeExists() throws Exception {
 		Integer code = setupTestPatient(false);
 		Patient foundPatient = patientIoOperation.getPatient(code);
@@ -288,6 +326,29 @@ class PatientBrowserManagerTest extends OHCoreTestCase {
 	@Test
 	void isNamePresent_shouldReturnFalse_whenNameDoesNotExist() throws Exception {
 		assertThat(patientBrowserManager.isNamePresent("someNameWeAreSureDoesNotExist")).isFalse();
+	}
+
+	@Test
+	void isPatientIdentifierPresent_shouldReturnTrue_whenIdentifierExists() throws Exception {
+		Integer code = setupTestPatient(false);
+		Patient foundPatient = patientIoOperation.getPatient(code);
+
+		assertThat(patientBrowserManager.isPatientIdentifierPresent(foundPatient.getIdentifier())).isTrue();
+	}
+
+	@Test
+	void isPatientIdentifierPresent_shouldReturnFalse_whenIdentifierDoesNotExist() throws Exception {
+		assertThat(patientBrowserManager.isPatientIdentifierPresent("someIdentifierWeAreSureDoesNotExist")).isFalse();
+	}
+
+	@Test
+	void isPatientIdentifierPresent_shouldReturnFalse_whenIdentifierIsNull() throws Exception {
+		assertThat(patientBrowserManager.isPatientIdentifierPresent(null)).isFalse();
+	}
+
+	@Test
+	void isPatientIdentifierPresent_shouldReturnFalse_whenIdentifierIsEmpty() throws Exception {
+		assertThat(patientBrowserManager.isPatientIdentifierPresent("")).isFalse();
 	}
 
 	@Test
