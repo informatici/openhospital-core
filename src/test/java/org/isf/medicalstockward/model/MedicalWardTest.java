@@ -129,6 +129,19 @@ class MedicalWardTest extends OHCoreTestCase {
 	}
 
 	@Test
+	void setLock_shouldUpdateLock() throws Exception {
+		MedicalType medicalType = testMedicalType.setup(false);
+		Medical medical = testMedical.setup(medicalType, false);
+		Ward ward = testWard.setup(false);
+		Lot lot = testLot.setup(medical, false);
+		MedicalWard medicalWard = new MedicalWard(ward, medical, 0, BigDecimal.ZERO, lot);
+
+		assertThat(medicalWard.getLock()).isZero();
+		medicalWard.setLock(8);
+		assertThat(medicalWard.getLock()).isEqualTo(8);
+	}
+
+	@Test
 	void compareTo_shouldCompareMedicalDescriptions() throws Exception {
 		MedicalType medicalType1 = testMedicalType.setup(true);
 		Medical medical1 = testMedical.setup(medicalType1, false);
